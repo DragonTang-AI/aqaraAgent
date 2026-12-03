@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('aqara', {
   send: (text) => ipcRenderer.send('aqara:send', String(text || '')),
   // Agent 执行完成后回调（主进程在「停止生成 → 发送消息」时触发）
   onActionDone: (cb) => { ipcRenderer.on('aqara:action-done', () => { try { cb(); } catch (_) {} }); },
+  onEngineStatus: (cb) => { ipcRenderer.on('aqara:engine-status', (_e, s) => { try { cb(s); } catch (_) {} }); },
   // 工作区数据（state.json）读取 + 订阅变化
   getState: () => ipcRenderer.invoke('aqara:get-state'),
   onState: (cb) => { ipcRenderer.on('aqara:state', (_e, s) => { try { cb(s); } catch (_) {} }); },
@@ -44,6 +45,7 @@ contextBridge.exposeInMainWorld('aqara', {
   onFocusConnector: (cb) => { ipcRenderer.on('aqara:focus-connector', (_e, key) => { try { cb(key); } catch (_) {} }); },
   onPreviewScene: (cb) => { ipcRenderer.on('aqara:preview-scene', (_e, d) => { try { cb(d); } catch (_) {} }); },
   onPreviewSceneOff: (cb) => { ipcRenderer.on('aqara:preview-scene-off', () => { try { cb(); } catch (_) {} }); },
+  onSceneExecuted: (cb) => { ipcRenderer.on('aqara:scene-executed', (_e, d) => { try { cb(d); } catch (_) {} }); },
   // 资料库（真实文件）
   listLibrary: () => ipcRenderer.invoke('aqara:list-library'),
   importLibrary: () => ipcRenderer.invoke('aqara:import-library'),

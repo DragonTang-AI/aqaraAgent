@@ -593,11 +593,12 @@
     const el = document.createElement('div');
     el.id = 'aqara-plan-warn';
     el.style.cssText = 'display:none;align-items:center;gap:10px;margin:8px 16px 0;padding:8px 12px;border-radius:8px;background:#fff7e6;border:1px solid #f0d9a8;color:#8a5a00;font-size:12px;';
-    el.innerHTML = '<span id="apw-text"></span><button id="apw-cal" style="margin-left:auto;border:1px solid #d8b26a;background:#fff;color:#8a5a00;border-radius:6px;font-size:11px;padding:4px 10px;cursor:pointer;">校准比例</button>';
+    el.innerHTML = '<span id="apw-text"></span><button id="apw-refine" style="margin-left:auto;border:1px solid #141414;background:#141414;color:#fff;border-radius:6px;font-size:11px;padding:4px 10px;cursor:pointer;">自动定标复核</button><button id="apw-cal" style="border:1px solid #d8b26a;background:#fff;color:#8a5a00;border-radius:6px;font-size:11px;padding:4px 10px;cursor:pointer;">手动校准</button>';
     const host = document.querySelector('.panel.active .pad') || document.querySelector('.panel .pad') || document.body;
     host.prepend(el);
     planWarn.el = el;
     el.querySelector('#apw-cal').addEventListener('click', () => openCalibModal());
+    el.querySelector('#apw-refine').addEventListener('click', () => runInlineRefine());
     return el;
   };
   const syncPlanWarn = async () => {
@@ -694,9 +695,35 @@
     mask.querySelector('#cal-run').disabled = true;
     mask.classList.add('open');
   };
-  setInterval(syncPlanWarn, 2500);
-  setTimeout(syncPlanWarn, 1500);
-  window.addEventListener('aqara-refresh-warn', syncPlanWarn);
+    // 估算比例 → 一键自动定标复核：直接用当前空间的原始户型图走精细复核，
+    // 无需重新选图/手动标点；复核结果（交付状态+提示）就地显示。
+    const runInlineRefine = async () => {
+      const m = await planMeta();
+      const src = m.sourcePath || '';
+      if (!src) { showToast('找不到原始户型图，请用工具栏「户型图」重新选择'); return; }
+      if (!(window.aqara && window.aqara.floorplanRefine)) { showToast('精细复核服务不可用'); return; }
+      const btn = planWarn.el && planWarn.el.querySelector('#apw-refine');
+      if (btn) { btn.disabled = true; btn.textContent = '自动定标中…约 60-90 秒'; }
+      const t0 = Date.now();
+      try {
+        const r = await window.aqara.floorplanRefine({ path: src, spaceId: m.spaceId || '' });
+        if (!r || !r.ok) { showToast('自动定标失败：' + ((r && r.reason) || '未知')); return; }
+        const sm = r.summary || {}; const issues = r.issues || [];
+        const secs = Math.round((Date.now() - t0) / 1000);
+        const note = issues.length ? ('复核提示 ' + issues.length + ' 条') : '无复核提示';
+        showToast('✓ 自动定标完成（' + secs + 's）：房间 ' + (sm.rooms || 0) + ' · 交付 ' + (r.delivery || '—') + ' · ' + note);
+        // 复核后比例已精确定标 → 收起估算提示条，刷新模型/图谱
+        const onto = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+        if (onto && onto.ok) { try { window.__buildPlan2D(onto.model); } catch (_) {} }
+        try { syncPlanWarn(); window.dispatchEvent(new Event('aqara-refresh-warn')); } catch (_) {}
+      } finally {
+        if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '自动定标复核'; }
+      }
+    };
+    window.__runInlineRefine = runInlineRefine;
+    setInterval(syncPlanWarn, 2500);
+    setTimeout(syncPlanWarn, 1500);
+    window.addEventListener('aqara-refresh-warn', syncPlanWarn);
 
   // ---------- 项目管理（切换 / 新建）----------
   const $projmenu = document.getElementById('projmenu');
@@ -839,6 +866,10 @@
       showToast('✓ Agent 执行完成，工作区已更新');
     });
   }
+  // 引擎自愈状态提示（崩溃自动重启中/已恢复）
+  if (window.aqara && window.aqara.onEngineStatus) {
+    window.aqara.onEngineStatus((s) => { if (s && s.text) showToast(s.text); });
+  }
 
   // ---------- 各标签内容 ----------
   function buildPanel(panel, type) {
@@ -846,7 +877,7 @@
       panel.innerHTML = `
         <div class="stage"><div id="view"></div>
           <div class="plan2d" id="plan2d">
-            <div class="plan2d-bar"><b>2D 户型</b><span id="plan2d-info">来自模型房间多边形 · 设备点位</span><span id="plan2d-warn" style="display:none;align-items:center;gap:8px;margin-left:12px;padding:3px 8px;border-radius:6px;background:#fff7e6;border:1px solid #f0d9a8;color:#8a5a00;font-size:11px;"><span id="plan2d-warn-text">比例按估算</span><button id="plan2d-cal" style="border:1px solid #d8b26a;background:#fff;color:#8a5a00;border-radius:5px;font-size:10.5px;padding:2px 8px;cursor:pointer;">校准比例</button></span><button id="plan2d-fit">适配窗口</button><button id="plan2d-close">回到 3D</button></div>
+            <div class="plan2d-bar"><b>2D 户型</b><span id="plan2d-info">来自模型房间多边形 · 设备点位</span><span id="plan2d-warn" style="display:none;align-items:center;gap:8px;margin-left:12px;padding:3px 8px;border-radius:6px;background:#fff7e6;border:1px solid #f0d9a8;color:#8a5a00;font-size:11px;"><span id="plan2d-warn-text">比例按估算</span><button id="plan2d-refine" style="border:1px solid #141414;background:#141414;color:#fff;border-radius:5px;font-size:10.5px;padding:2px 8px;cursor:pointer;">自动定标复核</button><button id="plan2d-cal" style="border:1px solid #d8b26a;background:#fff;color:#8a5a00;border-radius:5px;font-size:10.5px;padding:2px 8px;cursor:pointer;">手动校准</button></span><button id="plan2d-fit">适配窗口</button><button id="plan2d-close">回到 3D</button></div>
             <div class="plan2d-body"><svg id="plan2d-svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
           </div>
           <div class="vctl tl" id="modes">
@@ -2123,6 +2154,7 @@
       document.addEventListener('click', (e) => {
         const t = e.target;
         if (t && t.id === 'plan2d-cal') { e.preventDefault(); openCalibration(); }
+        if (t && t.id === 'plan2d-refine') { e.preventDefault(); try { window.__runInlineRefine(); } catch (_) {} }
       }, true);
       refreshPlanWarn();
       window.addEventListener('aqara-refresh-warn', () => { refreshPlanWarn(); });
@@ -3001,6 +3033,44 @@
     }
     if (window.aqara && window.aqara.onPreviewScene) window.aqara.onPreviewScene(applyScenePreview);
     if (window.aqara && window.aqara.onPreviewSceneOff) window.aqara.onPreviewSceneOff(() => { refreshOntoColors(); refreshPlanColors(); showToast('已退出预览'); });
+
+    // 场景执行成功：高亮刚被控制的设备（真实执行，非预览）+ 回读真实状态确认
+    const applySceneExecuted = async (d) => {
+      if (!d || !(d.actions || []).length) return;
+      // 用同一套绘制逻辑把动作打到 3D/2D（但不显示「仅预览」提示）
+      const map = new Map();
+      d.actions.forEach((a) => { if (a && a.deviceId) map.set(a.deviceId, a.value); });
+      planDevEls.forEach((el, key) => paintPlanDevice(el, map.has(key) && map.get(key) !== false && String(map.get(key)) !== 'false'));
+      ontoDeviceMeshes.forEach((m) => {
+        if (!m.material) return;
+        const v = map.get(m.userData.deviceId);
+        const on = map.has(m.userData.deviceId) && v !== false && String(v) !== 'false';
+        if (on) { m.material.color.setHex(0x2a2a2a); m.material.emissive.setHex(0xffe6a8); m.material.emissiveIntensity = 0.95; }
+        else { m.material.emissive.setHex(0x000000); m.material.emissiveIntensity = 0; m.material.color.setHex(0x474c52); }
+        m.userData.justExecuted = true;
+      });
+      // 切到 3D 视图让用户看到结果
+      try { window.dispatchEvent(new CustomEvent('aqara:activate-tab', { detail: 'twin' })); } catch (_) {}
+      const p2d = document.querySelector('.panel.active #plan2d, .panel.active .plan2d');
+      if (p2d) p2d.classList.remove('on');
+      // 回读真实状态做确认
+      let real = '';
+      try {
+        const ids = d.deviceIds || [...map.keys()];
+        const st = (window.aqara && window.aqara.twinState) ? await window.aqara.twinState(ids) : null;
+        if (st && st.ok && st.states) {
+          const on = Object.values(st.states).filter((x) => x && x.on === true).length;
+          real = ' · 已回读 ' + Object.keys(st.states).length + ' 台真机（' + on + ' 开）';
+        }
+      } catch (_) {}
+      showToast('✓ 已执行「' + ((d && d.name) || '场景') + '」，设备已高亮' + real);
+      // 6 秒后恢复到真实状态颜色（高亮是暂时的）
+      setTimeout(() => {
+        try { refreshOntoColors(); refreshPlanColors(); } catch (_) {}
+        ontoDeviceMeshes.forEach((m) => { m.userData.justExecuted = false; });
+      }, 6000);
+    };
+    if (window.aqara && window.aqara.onSceneExecuted) window.aqara.onSceneExecuted(applySceneExecuted);
 
     // 3D 交互：点击设备＝（确认后）直接控制；悬停高亮 + 提示
     const raycaster = new THREE.Raycaster();

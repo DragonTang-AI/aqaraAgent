@@ -967,7 +967,16 @@ function startStateSync() {
       arr[i] = Object.assign({}, (typeof arr[i] === 'string' ? { name: arr[i] } : arr[i]), { status: 'executed', executedAt: new Date().toISOString() });
       st.scenes = arr; writeProjState(st);
       auditLog({ method: 'scene.execute', params: { name: sc.name, id: sc.studioSceneId }, ok: true });
-      return { ok: true, name: sc.name };
+      // 通知工作台：高亮刚被执行的设备 + 回读真实状态（执行已生效，不是预览）
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        try {
+          panelView.webContents.send('aqara:scene-executed', {
+            name: sc.name, actions: sc.actions,
+            deviceIds: [...new Set((sc.actions || []).map((a) => a && a.deviceId).filter(Boolean))],
+          });
+        } catch (_) {}
+      }
+      return { ok: true, name: sc.name, devices: [...new Set((sc.actions || []).map((a) => a && a.deviceId).filter(Boolean))].length };
     } catch (e) { auditLog({ method: 'scene.execute', params: p, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
   });
 
@@ -2421,6 +2430,11 @@ let panelMode = 'normal'; // 预览区模式：normal(并排) / max(放大填充
 let moduleSidebarW = 56; // 模块页模式下，dsh 侧栏宽度（运行时测量）
 let tray = null;
 let quitting = false;
+// 引擎自愈：崩溃自动重启 + 节流，避免反复崩溃时无限重启
+let dshRestartCount = 0;
+let dshRestartWindow = 0;      // 该时间窗内的崩溃次数统计起点
+const DSH_RESTART_LIMIT = 3;   // 60 秒内最多自动重启 3 次，超过则停止并提示
+const DSH_RESTART_WINDOW_MS = 60000;
 
 // ---------- 启动画面 ----------
 function createSplash() {
@@ -2491,6 +2505,50 @@ function writeRuntimePersona() {
   } catch (e) { console.error('[shell] 动态 persona 生成失败:', e && e.message); return PERSONA_YML; }
 }
 
+  function notifyEngine(text, kind) {
+    try {
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:engine-status', { text: text, kind: kind || 'info' });
+      }
+    } catch (_) {}
+    console.log('[shell] 引擎状态:', text);
+  }
+
+  // 引擎崩溃自愈：重新拉起 dsh → 拿新端口 → 重载左栏 UI → 重新注入品牌。
+  // 带 60s 窗口内最多 N 次的节流，避免服务本身有故障时空转重启。
+  async function restartDsh(reason) {
+    if (quitting) return;
+    const now = Date.now();
+    if (now - dshRestartWindow > DSH_RESTART_WINDOW_MS) { dshRestartCount = 0; dshRestartWindow = now; }
+    if (dshRestartCount >= DSH_RESTART_LIMIT) {
+      notifyEngine('引擎反复崩溃，已暂停自动重启，请手动重启应用', 'error');
+      console.error('[shell] dsh 崩溃次数超过上限，停止自愈');
+      return;
+    }
+    dshRestartCount += 1;
+    const delay = Math.min(1500 * dshRestartCount, 6000);
+    notifyEngine('引擎异常退出，' + Math.round(delay / 1000) + ' 秒后自动恢复…', 'warn');
+    setSplashStatus('引擎正在自动恢复…');
+    await new Promise((r) => setTimeout(r, delay));
+    if (quitting) return;
+    try {
+      stopDsh();
+      const url = await startDsh();
+      if (quitting) return;
+      if (dshView && !dshView.webContents.isDestroyed()) {
+        dshView.webContents.loadURL(url);
+        if (!process.env.AQARA_NO_BRAND) injectBranding(dshView.webContents);
+      }
+      dshRestartCount = 0; dshRestartWindow = Date.now();
+      notifyEngine('✓ 引擎已自动恢复（' + (reason || '异常退出') + '）', 'ok');
+      closeSplash();
+      if (win && !win.isVisible()) win.show();
+    } catch (e) {
+      notifyEngine('引擎恢复失败：' + ((e && e.message) || '未知'), 'error');
+      console.error('[shell] dsh 自愈失败:', e && e.message);
+    }
+  }
+
 function startDsh() {
   return new Promise((resolve, reject) => {
     const args = ['--import', 'tsx/esm', 'apps/cli/src/bin.ts'];
@@ -2528,9 +2586,16 @@ function startDsh() {
     dshProc.on('error', (e) => { clearTimeout(timer); reject(e); });
     dshProc.on('exit', (code, signal) => {
       if (quitting) return;
-      if (code !== 0 && code !== null) {
-        dialog.showErrorBox('dsh 进程退出',
-          `DeepSeek Harness 进程意外退出（code=${code}, signal=${signal}）。`);
+      // 异常退出：非 0 退出码，或被信号终止（SIGKILL/SIGTERM 时 code 为 null）
+      const abnormal = (code !== 0 && code !== null) || !!signal;
+      if (abnormal) {
+        // 初始启动阶段崩溃：直接 reject，交给启动失败的 catch 处理（弹错误框并退出）
+        if (!dshView || dshView.webContents.isDestroyed()) {
+          reject(new Error(`DeepSeek Harness 进程意外退出（code=${code}, signal=${signal}）`));
+          return;
+        }
+        // 运行中崩溃：自愈重启（带节流）
+        restartDsh(`code=${code}, signal=${signal}`);
       }
     });
   });
