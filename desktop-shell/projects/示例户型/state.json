@@ -1,36 +1,25 @@
 {
   "project": {
-    "name": "示例户型 · 三室两厅（已更新）",
-    "area": 96,
-    "updatedAt": "2026-11-26"
+    "name": "9楼演示厅 · 8.3 × 13.8m",
+    "area": 115,
+    "updatedAt": "2026-11-27"
   },
   "rooms": [
     {
-      "name": "客厅",
-      "c": [
-        0,
-        1
-      ],
-      "w": 6,
-      "d": 4
+      "name": "Room 1",
+      "kind": "Room"
     },
     {
-      "name": "主卧",
-      "c": [
-        -1.5,
-        -2.5
-      ],
-      "w": 3,
-      "d": 3
+      "name": "Room 2",
+      "kind": "Room"
     },
     {
-      "name": "厨房",
-      "c": [
-        1.5,
-        -2.5
-      ],
-      "w": 3,
-      "d": 3
+      "name": "Room 3",
+      "kind": "Room"
+    },
+    {
+      "name": "Room 4",
+      "kind": "Room"
     }
   ],
   "devices": [
@@ -145,55 +134,10 @@
       "status": "推荐",
       "pos": [
         0.5,
-        1.0,
+        1,
         0.8
       ],
       "rationale": "客厅动线补人感，联动灯光与安防",
-      "source": "recommend"
-    },
-    {
-      "name": "智能墙壁开关D1（零火线单键版）",
-      "room": "客厅",
-      "model": "lumi.switch.b1nacn02",
-      "productName": "智能墙壁开关D1（零火线单键版）",
-      "qty": 1,
-      "status": "推荐",
-      "pos": [
-        -1.2,
-        1.0,
-        0.5
-      ],
-      "rationale": "沙发区补墙开，手动切会客/休闲",
-      "source": "recommend"
-    },
-    {
-      "name": "空调伴侣 P3",
-      "room": "客厅",
-      "model": "lumi.aircondition.acn05",
-      "productName": "空调伴侣 P3",
-      "qty": 1,
-      "status": "推荐",
-      "pos": [
-        2.0,
-        0.9,
-        0.2
-      ],
-      "rationale": "大开间补空调伴侣，统一温控",
-      "source": "recommend"
-    },
-    {
-      "name": "LED灯泡（可调色温）",
-      "room": "主卧",
-      "model": "lumi.light.aqcn02",
-      "productName": "LED灯泡（可调色温）",
-      "qty": 1,
-      "status": "推荐",
-      "pos": [
-        -1.5,
-        1.2,
-        -2.5
-      ],
-      "rationale": "主卧尚无智能主灯，补可调色温灯泡/灯具控制",
       "source": "recommend"
     },
     {
@@ -205,25 +149,25 @@
       "status": "推荐",
       "pos": [
         -2.2,
-        1.0,
-        -2.0
+        1,
+        -2
       ],
       "rationale": "床头墙开，起夜与阅读一键切",
       "source": "recommend"
     },
     {
-      "name": "温湿度传感器T1",
-      "room": "主卧",
-      "model": "lumi.sensor_ht.agl02",
-      "productName": "温湿度传感器T1",
+      "name": "空调伴侣 P3",
+      "room": "客厅",
+      "model": "lumi.aircondition.acn05",
+      "productName": "空调伴侣 P3",
       "qty": 1,
       "status": "推荐",
       "pos": [
-        -1.0,
+        2,
         0.9,
-        -2.8
+        0.2
       ],
-      "rationale": "睡眠区补温湿度，联动空调与新风",
+      "rationale": "大开间补空调伴侣，统一温控",
       "source": "recommend"
     },
     {
@@ -240,6 +184,879 @@
       ],
       "rationale": "厨房作业面补基础照明控制",
       "source": "recommend"
+    },
+    {
+      "name": "温湿度传感器T1",
+      "room": "主卧",
+      "model": "lumi.sensor_ht.agl02",
+      "productName": "温湿度传感器T1",
+      "qty": 1,
+      "status": "推荐",
+      "pos": [
+        -1,
+        0.9,
+        -2.8
+      ],
+      "rationale": "睡眠区补温湿度，联动空调与新风",
+      "source": "recommend"
+    },
+    {
+      "deviceId": "lumi3.984be14e285515ac",
+      "name": "M300",
+      "room": "客厅",
+      "model": "lumi.models.4447_2059",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bf599",
+      "name": "餐厅-射灯-4",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016c017b",
+      "name": "餐厅-射灯-1",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bf93f",
+      "name": "餐厅-射灯-3",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bf5bb",
+      "name": "餐厅-射灯-2",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bf774",
+      "name": "餐厅-绿植射灯-右",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bf357",
+      "name": "茶室-射灯-1",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bfc1c",
+      "name": "茶室-射灯-2",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bfbff",
+      "name": "茶室-射灯-3",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016bf6a3",
+      "name": "茶室-射灯-4",
+      "room": "客厅",
+      "model": "lumi.models.4447_6208",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.4cf8cdf3c750a5d",
+      "name": "光照传感器 T1",
+      "room": "客厅",
+      "model": "lumi.sen_ill.agl01",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672d6b",
+      "name": "客厅-吊顶灯带-2",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672d40",
+      "name": "客厅-吊顶灯带-1",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672cc9",
+      "name": "客厅-吊顶灯带-4",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "8d667c87885ad474",
+      "name": "KNX 设备",
+      "model": "knxIp",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.4cf8cdf3c748309",
+      "name": "无线开关T1(1)",
+      "room": "客厅",
+      "model": "lumi.remote.b1acn02",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672d85",
+      "name": "客厅-电视墙灯带",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi1.54ef4477b14f",
+      "name": "繁星屏-旋钮开关",
+      "room": "家庭娱乐房",
+      "model": "lumi.switch.acn053",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100093bbac",
+      "name": "魔方控制器 T1 Pro",
+      "room": "茶室",
+      "model": "lumi.remote.cagl02",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015aba00",
+      "name": "阅读区-无线开关",
+      "room": "阅读区",
+      "model": "lumi.remote.b1acn02",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0bc45cbfa38f7000",
+      "name": "演示区-空调",
+      "model": "Halo BACnet",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001351406",
+      "name": "温湿度传感器T1",
+      "room": "客厅",
+      "model": "lumi.sensor_ht.agl02",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672d25",
+      "name": "客厅-吊顶灯带-3",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.4cf8cdf3c79bc0b",
+      "name": "Cube T1",
+      "room": "客厅",
+      "model": "lumi.remote.cagl01",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672dba",
+      "name": "康养区-吊顶灯带-2",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672d99",
+      "name": "康养区-吊顶灯带-1",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410017fa305",
+      "name": "客厅-流光溢彩灯-1",
+      "room": "客厅",
+      "model": "lumi.models.4447_6207",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410017fa215",
+      "name": "客厅-流光溢彩灯-2",
+      "room": "客厅",
+      "model": "lumi.models.4447_6207",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c020a03d20cc000",
+      "name": "Modbus TCP设备",
+      "model": "modbusTcp",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi3.9fc33de39393c634",
+      "name": "客厅-AX100M",
+      "room": "客厅",
+      "model": "lumi.models.4447_2081",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c088f13ade63000",
+      "name": "阅读区-空调-2",
+      "room": "阅读区",
+      "model": "Halo BACnet",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c088f13b6263000",
+      "name": "阅读区-空调-1",
+      "room": "阅读区",
+      "model": "Halo BACnet",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c088f13be263000",
+      "name": "康养区-空调",
+      "room": "康养区",
+      "model": "Halo BACnet",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c088f13c7a63000",
+      "name": "客厅-空调",
+      "room": "客厅",
+      "model": "Halo BACnet",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c088f13cea63000",
+      "name": "餐厅-空调",
+      "room": "餐厅",
+      "model": "Halo BACnet",
+      "status": "ON"
+    },
+    {
+      "deviceId": "virtual.1784541863449",
+      "name": "阅读区-灯膜",
+      "room": "空间实验室",
+      "model": "lumi.models.4447_6217",
+      "status": "ON"
+    },
+    {
+      "deviceId": "matt.b149983c485cfa701b",
+      "name": "Spatial Multi-Sensor FP400",
+      "model": "aqara.matter.4447_8201",
+      "status": "ON",
+      "room": "客厅"
+    },
+    {
+      "deviceId": "matt.fb20d0cc2d46ba9ee3",
+      "name": "Spatial Multi-Sensor FP400(1)",
+      "room": "客厅",
+      "model": "aqara.matter.4447_8201",
+      "status": "ON"
+    },
+    {
+      "deviceId": "virtual.1784544594768",
+      "name": "客厅-灯膜",
+      "room": "空间实验室",
+      "model": "lumi.models.4447_6217",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672d4c",
+      "name": "餐厅-地面灯带",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001672d7c",
+      "name": "康养区-灯带",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "matt.eb9b509a0913e34865",
+      "name": "Spatial Multi-Sensor FP400(2)",
+      "room": "餐厅",
+      "model": "aqara.matter.4447_8201",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001743dcc",
+      "name": "康养区-床灯带",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "matt.fefd3c6683bf3ef7df",
+      "name": "Spatial Multi-Sensor FP400(4)",
+      "model": "aqara.matter.4447_8201",
+      "status": "ON",
+      "room": "客厅"
+    },
+    {
+      "deviceId": "matt.21e888a96cbd5448ae",
+      "name": "Spatial Multi-Sensor FP400(5)",
+      "model": "aqara.matter.4447_8201",
+      "status": "ON",
+      "room": "客厅"
+    },
+    {
+      "deviceId": "matt.990b56326b7a8a8f1a",
+      "name": "Spatial Multi-Sensor FP400(6)",
+      "model": "aqara.matter.4447_8201",
+      "status": "ON",
+      "room": "客厅"
+    },
+    {
+      "deviceId": "lumi.54ef4410017d8cf8",
+      "name": "客厅-屋檐灯",
+      "room": "客厅",
+      "model": "lumi.models.4447_6206",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi3.9458281d722e562f",
+      "name": "阅读区-AX100M",
+      "room": "阅读区",
+      "model": "lumi.models.4447_2081",
+      "status": "ON"
+    },
+    {
+      "deviceId": "t898243722156531712",
+      "name": "hope",
+      "status": "OFF"
+    },
+    {
+      "deviceId": "98CC4D1C7962",
+      "name": "T30_1C7962",
+      "model": "T30",
+      "status": "ON"
+    },
+    {
+      "deviceId": "wirenboard-APQYNCXB",
+      "name": "Wiren Board 8 (APQYNCXB)",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi3.9d1232d69a0a7e5e",
+      "name": "客厅GX200S",
+      "room": "餐厅",
+      "model": "lumi.models.4447_2084",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018c8735",
+      "name": "康养区-右开窗帘电机",
+      "room": "康养区",
+      "model": "lumi.models.4447_14469",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018c6080",
+      "name": "餐厅-左开窗帘电机",
+      "room": "餐厅",
+      "model": "lumi.models.4447_14469",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018c895a",
+      "name": "餐厅-右开窗帘电机",
+      "room": "餐厅",
+      "model": "lumi.models.4447_14469",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018c639a",
+      "name": "康养区-左开窗帘电机",
+      "room": "康养区",
+      "model": "lumi.models.4447_14469",
+      "status": "ON"
+    },
+    {
+      "deviceId": "kodi-10.11.53.31-9090",
+      "name": "Kodi 媒体中心",
+      "room": "客厅",
+      "model": "Kodi",
+      "status": "ON"
+    },
+    {
+      "deviceId": "group.0c989b6bb54e40008c989b6bb54e7001",
+      "name": "全部蜡烛灯组",
+      "model": "aqara.group.4447_0001",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c99be15cc94c000",
+      "name": "小小乔",
+      "room": "客厅",
+      "model": "aqara.matter.0_0",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c99c40d855d6000",
+      "name": "语音测试",
+      "model": "lumi.models.0_0",
+      "status": "ON"
+    },
+    {
+      "deviceId": "0c9afaf9cf6d5000",
+      "name": "小小桥-刘路",
+      "model": "aqara.matter.0_0",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410019c5ad8",
+      "name": "茶室-茶桌蜡烛",
+      "room": "茶室",
+      "model": "lumi.models.4447_4322",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410019c5ad7",
+      "name": "阅读区-蜡烛",
+      "room": "阅读区",
+      "model": "lumi.models.4447_4322",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410019c5a7a",
+      "name": "阅读区-货架蜡烛",
+      "room": "阅读区",
+      "model": "lumi.models.4447_4323",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410019c5aec",
+      "name": "客厅-电视柜蜡烛",
+      "room": "客厅",
+      "model": "lumi.models.4447_4322",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410019c5a99",
+      "name": "客厅-壁炉蜡烛",
+      "room": "客厅",
+      "model": "lumi.models.4447_4323",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100191b784",
+      "name": "康养区-床头台灯-1",
+      "room": "康养区",
+      "model": "lumi.models.4447_6218",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100191bec5",
+      "name": "客厅-沙发边柜台灯",
+      "room": "客厅",
+      "model": "lumi.models.4447_6218",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100191bed1",
+      "name": "茶室-茶桌台灯",
+      "room": "茶室",
+      "model": "lumi.models.4447_6218",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100191b75a",
+      "name": "餐厅-餐桌吊灯-2",
+      "room": "餐厅",
+      "model": "lumi.models.4447_6218",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100191b473",
+      "name": "餐厅-餐桌吊灯-1",
+      "room": "餐厅",
+      "model": "lumi.models.4447_6218",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100191b817",
+      "name": "阅读区-落地灯",
+      "room": "阅读区",
+      "model": "lumi.models.4447_6218",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100191beea",
+      "name": "客厅-落地灯",
+      "room": "客厅",
+      "model": "lumi.models.4447_6218",
+      "status": "OFF"
+    },
+    {
+      "deviceId": "lumi.54ef44100191b7ee",
+      "name": "康养区-床头台灯-2",
+      "room": "康养区",
+      "model": "lumi.models.4447_6218",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a01f61",
+      "name": "阅读区-挂画射灯",
+      "room": "阅读区",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100197b80f",
+      "name": "阅读区-边桌射灯",
+      "room": "阅读区",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a0204a",
+      "name": "客厅-电视墙射灯-右",
+      "room": "客厅",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a02b71",
+      "name": "茶室-轨道泛光灯-左",
+      "room": "茶室",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a020ad",
+      "name": "康养区-挂画射灯",
+      "room": "康养区",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a020dd",
+      "name": "康养区-绿植射灯",
+      "room": "康养区",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a01ed0",
+      "name": "阅读区-阅读桌射灯",
+      "room": "阅读区",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a01f3e",
+      "name": "阅读区-货架射灯",
+      "room": "阅读区",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a02107",
+      "name": "客厅-茶几射灯",
+      "room": "客厅",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a01f16",
+      "name": "客厅-电视墙射灯-左",
+      "room": "客厅",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a0207d",
+      "name": "客厅-挂画射灯-右",
+      "room": "客厅",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a01f8b",
+      "name": "客厅-挂画射灯-左",
+      "room": "客厅",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a0212e",
+      "name": "阅读区-书架射灯",
+      "room": "阅读区",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001a02b5d",
+      "name": "茶室-轨道泛光灯-右",
+      "room": "茶室",
+      "model": "lumi.models.4447_6409",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi3.9155c5e9e48e9075",
+      "name": "客厅-AX200M",
+      "room": "客厅",
+      "model": "lumi.models.4447_2088",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441000302cff",
+      "name": "客厅-落地灯墙壁开关-不要开关",
+      "room": "客厅",
+      "model": "lumi.plug.sacn02",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.4cf8cdf3c8431ae",
+      "name": "显示器插座",
+      "model": "lumi.plug.sacn03",
+      "status": "ON",
+      "room": "客厅"
+    },
+    {
+      "deviceId": "94a9c7484d924148",
+      "name": "Sonos Five",
+      "room": "客厅",
+      "model": "Five",
+      "status": "ON"
+    },
+    {
+      "deviceId": "group.0ca334284b6a40008ca334284b6ab001",
+      "name": "全部彩色灯组（不包含射灯）",
+      "room": "空间实验室",
+      "model": "aqara.group.4447_0004",
+      "status": "ON"
+    },
+    {
+      "deviceId": "group.0ca334c5096a40008ca334c5096ab001",
+      "name": "射灯灯组",
+      "room": "空间实验室",
+      "model": "aqara.group.4447_0003",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410017427bf",
+      "name": "客厅-电视柜灯带",
+      "room": "客厅",
+      "model": "lumi.models.4447_6209",
+      "status": "ON"
+    },
+    {
+      "deviceId": "virtual.scene.0caea1d6487940008caea1d648794001",
+      "name": "自然情景灯组",
+      "model": "aqara.group.4447_0008",
+      "status": "ON"
+    },
+    {
+      "deviceId": "virtual.scene.0caea390717940008caea39071b94000",
+      "name": "自然情景射灯组",
+      "model": "aqara.group.4447_0008",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018b8f08",
+      "name": "客厅-电视柜蜡烛",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015d8575",
+      "name": "客厅-沙发边柜台灯",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100155cd47",
+      "name": "客厅-电视墙射灯-左",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001600bc2",
+      "name": "康养区-蜡烛",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015d811b",
+      "name": "餐厅-餐桌吊灯-1",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015bcc25",
+      "name": "餐厅-窗帘-左",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016b4d2c",
+      "name": "阅读区-窗帘",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f07aa",
+      "name": "阅读区-挂画射灯",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f0fc4",
+      "name": "康养区-挂画射灯",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100155cd28",
+      "name": "康养区-阅读射灯",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018bbba7",
+      "name": "客厅-壁炉蜡烛",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001611eec",
+      "name": "茶室-轨道格栅灯-2",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018bba54",
+      "name": "阅读区-货架蜡烛",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f13c4",
+      "name": "客厅-挂画射灯2",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f12d9",
+      "name": "康养区-绿植射灯-1",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f10a0",
+      "name": "康养区-绿植射灯-2",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015d9a10",
+      "name": "餐厅-餐桌吊灯-2",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015d83a7",
+      "name": "阅读区-落地灯",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001611b8e",
+      "name": "茶室-轨道格栅灯-1",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f1108",
+      "name": "客厅-茶几射灯",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100144cabe",
+      "name": "茶室-茶桌台灯",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100130b9aa",
+      "name": "康养区-床头台灯-1",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f1117",
+      "name": "客厅-挂画射灯",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001619597",
+      "name": "客厅-落地灯",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef441001589bbb",
+      "name": "康养区-床头台灯-2",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410018bba94",
+      "name": "茶室-茶桌蜡烛",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100155cb57",
+      "name": "客厅-电视墙射灯-右",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015bcb21",
+      "name": "餐厅-窗帘-右",
+      "room": "客厅",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410016b72e1",
+      "name": "康养区-窗帘",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef44100155cbd4",
+      "name": "阅读区-书架射灯-1",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "lumi.54ef4410015f13d9",
+      "name": "阅读区-书架射灯-2",
+      "room": "康养区",
+      "status": "ON"
+    },
+    {
+      "deviceId": "virtual.scene.0cb36c9e9a2640008cb36c9e9a263001",
+      "name": "自然情景灯带灯组",
+      "model": "aqara.group.4447_0008",
+      "status": "ON"
     }
   ],
   "scenes": [
@@ -283,7 +1100,7 @@
   "files": [
     {
       "type": "GLB",
-      "name": "三室两厅-数字孪生.glb",
+      "name": "9楼演示厅-动态场景.glb",
       "size": "2.8 MB"
     },
     {
@@ -405,5 +1222,103 @@
         "rationale": "厨房作业面补基础照明控制"
       }
     ]
-  }
+  },
+  "demo": true,
+  "twinBindings": {
+    "curtain-rear": {
+      "deviceId": "lumi.54ef4410018c8735",
+      "name": "后侧窗帘"
+    },
+    "curtain-side": {
+      "deviceId": "lumi.54ef4410018c895a",
+      "name": "长侧窗帘"
+    },
+    "lamp-entry": {
+      "deviceId": "lumi.54ef44100191beea",
+      "name": "入口落地灯"
+    },
+    "lamp-console-right": {
+      "deviceId": "lumi.54ef44100191bed1",
+      "name": "木案右台灯"
+    },
+    "lamp-console-left": {
+      "deviceId": "lumi.54ef44100191bed1",
+      "name": "木案左台灯"
+    },
+    "lamp-side": {
+      "deviceId": "lumi.54ef44100191bec5",
+      "name": "边几台灯"
+    },
+    "bedside-left-lamp": {
+      "deviceId": "lumi.54ef44100191b7ee",
+      "name": "左床头灯"
+    },
+    "bedside-right-lamp": {
+      "deviceId": "lumi.54ef44100191b784",
+      "name": "右床头灯"
+    },
+    "pendant-dark": {
+      "deviceId": "lumi.54ef44100191b75a",
+      "name": "黑色餐吊灯"
+    },
+    "pendant-gold": {
+      "deviceId": "lumi.54ef44100191b473",
+      "name": "金色餐吊灯"
+    },
+    "living-light-panel": {
+      "deviceId": "virtual.1784544594768",
+      "name": "客厅灯膜"
+    },
+    "strip-segment-1": {
+      "deviceId": "lumi.54ef441001672cc9",
+      "name": "吊顶灯带 1"
+    },
+    "strip-segment-2": {
+      "deviceId": "lumi.54ef441001672d6b",
+      "name": "吊顶灯带 2"
+    },
+    "strip-segment-3": {
+      "deviceId": "lumi.54ef441001672d40",
+      "name": "吊顶灯带 3"
+    },
+    "strip-segment-4": {
+      "deviceId": "lumi.54ef441001672d25",
+      "name": "吊顶灯带 4"
+    },
+    "strip-segment-5": {
+      "deviceId": "lumi.54ef441001672dba",
+      "name": "吊顶灯带 5"
+    },
+    "strip-segment-6": {
+      "deviceId": "lumi.54ef441001672d99",
+      "name": "吊顶灯带 6"
+    },
+    "strip-segment-7": {
+      "deviceId": "lumi.54ef441001672dba",
+      "name": "吊顶灯带 7"
+    },
+    "strip-segment-8": {
+      "deviceId": "lumi.54ef441001672d99",
+      "name": "吊顶灯带 8"
+    }
+  },
+  "ontology": {},
+  "spaces": [
+    {
+      "id": "sp_demotwin",
+      "name": "demo_twin",
+      "modelFile": "generated/demo_twin.glb",
+      "graphFile": "",
+      "kind": "glb"
+    },
+    {
+      "id": "sp_demo9f",
+      "name": "9楼演示厅-动态场景",
+      "modelFile": "generated/9楼演示厅-动态场景.glb",
+      "graphFile": "",
+      "kind": "glb"
+    }
+  ],
+  "activeSpace": "sp_demotwin",
+  "hiddenSpaces": []
 }

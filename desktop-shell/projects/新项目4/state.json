@@ -1,0 +1,131 @@
+{
+  "project": {
+    "name": "新项目4",
+    "area": 0,
+    "updatedAt": "2026-11-25"
+  },
+  "rooms": [
+    {
+      "name": "客厅",
+      "kind": "Room"
+    },
+    {
+      "name": "主卧",
+      "kind": "Room"
+    }
+  ],
+  "devices": [
+    {
+      "name": "客厅主灯",
+      "room": "客厅",
+      "status": "ON",
+      "pos": [
+        0,
+        1.2,
+        1
+      ]
+    },
+    {
+      "name": "人体存在传感器",
+      "room": "主卧",
+      "status": "OK",
+      "pos": [
+        -1.5,
+        1,
+        -2.5
+      ]
+    }
+  ],
+  "scenes": [
+    "回家模式",
+    "观影模式",
+    "睡眠模式"
+  ],
+  "automations": [],
+  "files": [],
+  "board": {
+    "todo": [],
+    "doing": [],
+    "done": []
+  },
+  "tasks": [],
+  "twinBindings": {
+    "curtain-rear": {
+      "deviceId": "lumi.54ef4410018c8735",
+      "name": "后侧窗帘"
+    },
+    "curtain-side": {
+      "deviceId": "lumi.54ef4410018c895a",
+      "name": "长侧窗帘"
+    },
+    "lamp-entry": {
+      "deviceId": "lumi.54ef44100191beea",
+      "name": "入口落地灯"
+    },
+    "lamp-console-right": {
+      "deviceId": "lumi.54ef44100191bed1",
+      "name": "木案右台灯"
+    },
+    "lamp-console-left": {
+      "deviceId": "lumi.54ef44100191bed1",
+      "name": "木案左台灯"
+    },
+    "lamp-side": {
+      "deviceId": "lumi.54ef44100191bec5",
+      "name": "边几台灯"
+    },
+    "bedside-left-lamp": {
+      "deviceId": "lumi.54ef44100191b7ee",
+      "name": "左床头灯"
+    },
+    "bedside-right-lamp": {
+      "deviceId": "lumi.54ef44100191b784",
+      "name": "右床头灯"
+    },
+    "pendant-dark": {
+      "deviceId": "lumi.54ef44100191b75a",
+      "name": "黑色餐吊灯"
+    },
+    "pendant-gold": {
+      "deviceId": "lumi.54ef44100191b473",
+      "name": "金色餐吊灯"
+    },
+    "living-light-panel": {
+      "deviceId": "virtual.1784544594768",
+      "name": "客厅灯膜"
+    },
+    "strip-segment-1": {
+      "deviceId": "lumi.54ef441001672cc9",
+      "name": "吊顶灯带 1"
+    },
+    "strip-segment-2": {
+      "deviceId": "lumi.54ef441001672d6b",
+      "name": "吊顶灯带 2"
+    },
+    "strip-segment-3": {
+      "deviceId": "lumi.54ef441001672d40",
+      "name": "吊顶灯带 3"
+    },
+    "strip-segment-4": {
+      "deviceId": "lumi.54ef441001672d25",
+      "name": "吊顶灯带 4"
+    },
+    "strip-segment-5": {
+      "deviceId": "lumi.54ef441001672dba",
+      "name": "吊顶灯带 5"
+    },
+    "strip-segment-6": {
+      "deviceId": "lumi.54ef441001672d99",
+      "name": "吊顶灯带 6"
+    },
+    "strip-segment-7": {
+      "deviceId": "lumi.54ef441001672dba",
+      "name": "吊顶灯带 7"
+    },
+    "strip-segment-8": {
+      "deviceId": "lumi.54ef441001672d99",
+      "name": "吊顶灯带 8"
+    }
+  },
+  "ontology": {}
+}

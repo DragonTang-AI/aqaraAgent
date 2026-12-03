@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-03T10:05:53.868Z",
+  "flags": {
+    "read": true,
+    "write": true,
+    "consolidate": true
+  },
+  "items": [
+    {
+      "id": "mm_mx4bmgwky87",
+      "type": "preference",
+      "text": "客厅主灯常用 3000K / 40%",
+      "source": "user",
+      "createdAt": "2026-12-01T06:33:36.020Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx5qpmoygbu",
+      "type": "preference",
+      "text": "客厅主灯长期使用 2800K，取代此前记录的「常用 3000K / 40%」；后续场景、联动、自动化与设备写点一律以 2800K 为准，除非用户主动改口",
+      "source": "agent",
+      "createdAt": "2026-12-02T06:23:43.906Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx73faxxh4c",
+      "type": "fact",
+      "text": "本会话环境缺少「可售型号」数据源：型号白名单工具不存在、设备库凭证未配置，因此按房间的设备推荐清单暂时无法产出",
+      "source": "agent",
+      "createdAt": "2026-12-03T05:07:23.301Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx73faxx3sk",
+      "type": "decision",
+      "text": "在拿不到可售型号来源时不编造型号、不出设备清单（只说明卡点并请用户重试），等来源恢复后再重跑该轮推荐",
+      "source": "agent",
+      "createdAt": "2026-12-03T05:07:23.301Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx73faxx7q9",
+      "type": "fact",
+      "text": "现场已装设备覆盖房间：客厅、餐厅、茶室、阅读区、康养区、家庭娱乐房、空间实验室",
+      "source": "agent",
+      "createdAt": "2026-12-03T05:07:23.301Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx73faxx9wd",
+      "type": "fact",
+      "text": "现场网关：M300、AX100M（客厅/阅读区）、AX200M（客厅）、GX200S；另有 FP400 存在传感器、温湿度/光照传感器、窗帘电机、无线开关与大量灯具/灯带",
+      "source": "agent",
+      "createdAt": "2026-12-03T05:07:23.301Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx73faxxt0z",
+      "type": "fact",
+      "text": "9楼实验室空间模型里只有 1 个房间「空间实验室」，面积约 125.33 ㎡（门 1、窗 2）",
+      "source": "agent",
+      "createdAt": "2026-12-03T05:07:23.301Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx73faxxzo8",
+      "type": "fact",
+      "text": "户型侧当前激活空间是 demo_twin，项目内另有空间「9楼演示厅-动态场景」",
+      "source": "agent",
+      "createdAt": "2026-12-03T05:07:23.301Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l6xeo",
+      "type": "fact",
+      "text": "本 Studio 的 ColorTemperature 单位是 mired（合法区间 [83,555]）而不是开尔文：写 5000 被拒（outside display range），写 200 可读回 200",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l6kuw",
+      "type": "fact",
+      "text": "现场灯具的 Output.OnOff / LevelControl.CurrentLevel / ColorControl.ColorTemperature 只在 endpoint 2 可写，且 targets[].endpointIds 必须单元素；技能默认的「射灯/台灯/落地灯→[3,4]」会被 Studio 拒",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l6v63",
+      "type": "fact",
+      "text": "9楼实验室模型是单房间「空间实验室」切分为「康养区」「客厅」两个 Zone；图谱里 客厅 是 Zone 而非 Room",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l601b",
+      "type": "fact",
+      "text": "图谱中 餐厅-/茶室- 命名的设备几何上归属「客厅」Zone，名称前缀不代表空间归属；因此客厅观影场景包含它们不算越界",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l6rko",
+      "type": "fact",
+      "text": "图谱里没有真正的电视/投影/机顶盒；「客厅-电视柜蜡烛」（Switch）因名字含「电视」被启发式误判成影音设备，导致观影场景缺片源控制",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l6nt3",
+      "type": "fact",
+      "text": "4 台占位残留（餐厅-窗帘-左/右、客厅-挂画射灯/2，model 空且无 trait）被场景引用会造成创建接口拒绝或动作空转，需按 scenes/客厅观影.remap.json 换绑到同名真实硬件",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l60ow",
+      "type": "decision",
+      "text": "产出标准场景时一律用设备 definitions 能力快照重算端点与色温，不照抄技能默认的 [3,4] 与开尔文口径，确保产物对 Studio 可直接部署",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7dm2l6d4s",
+      "type": "fact",
+      "text": "技能脚本 validate_studio_scene.py 主张开尔文、把 mired 值判为错误，且其 --fix 会把 5000 钳到 555（约 1800K）反而改坏正确场景，与设备 definitions 直接矛盾",
+      "source": "agent",
+      "createdAt": "2026-12-03T09:52:35.226Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7e36tmbcb",
+      "type": "fact",
+      "text": "技能 aqara-standard-scene 的 build_scene.py 会把场景写入 Aqara 桌面端当前项目的 state.json（示例项目为 /Users/admin/Documents/Loomy Workspace/Aqara空间智能桌面端-PoC/desktop-shell/projects/示例户型/state.json），该路径在工作区之外，workspace-write 沙箱下写入会被拒，需以 danger-full-access 重试才能成功",
+      "source": "agent",
+      "createdAt": "2026-12-03T10:05:53.866Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7e36tntw1",
+      "type": "fact",
+      "text": "本轮已成功生成标准场景「客厅·观影模式」：79 个动作、79 台设备，status=draft，已写入 state.json 的 scenes[]",
+      "source": "agent",
+      "createdAt": "2026-12-03T10:05:53.867Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_mx7e36tntoe",
+      "type": "preference",
+      "text": "用中文场景名「观影」加空间「客厅」即可触发，用户说「观影模式」时按别名 观影 + 客厅 生成，无需两级引导确认",
+      "source": "agent",
+      "createdAt": "2026-12-03T10:05:53.867Z",
+      "hits": 1
+    }
+  ]
+}

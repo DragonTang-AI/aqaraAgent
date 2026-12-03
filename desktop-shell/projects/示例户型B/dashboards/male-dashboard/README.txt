@@ -1,0 +1,1 @@
+Serve this directory over HTTP on a dedicated preview origin. Canvas: preview/canvas.html. Integration entry: preview/index.html. Export only the validated runtime allowlist with export_app.mjs; never load the preview entry in an App. See the skill preview contract for the iframe protocol.

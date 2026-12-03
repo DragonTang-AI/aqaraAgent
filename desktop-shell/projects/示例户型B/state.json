@@ -84,7 +84,7 @@
   "files": [
     {
       "type": "GLB",
-      "name": "三室两厅-数字孪生.glb",
+      "name": "9楼演示厅-动态场景.glb",
       "size": "2.8 MB"
     }
   ],
@@ -133,5 +133,6 @@
       "name": "生成施工图纸 PDF",
       "status": "queued"
     }
-  ]
+  ],
+  "demo": true
 }

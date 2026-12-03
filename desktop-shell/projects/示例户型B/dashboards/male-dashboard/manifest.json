@@ -1,0 +1,289 @@
+{
+  "formatVersion": "1.0",
+  "artifactId": "life-studio-dashboard",
+  "revision": "2210d439574476b71d0a50af7ac7dd2a03401f561cc506408a05125001d64857",
+  "runtime": {
+    "entry": "runtime/index.html",
+    "directory": "runtime"
+  },
+  "preview": {
+    "entry": "preview/index.html",
+    "canvasEntry": "preview/canvas.html",
+    "defaultScenario": "typical",
+    "scenarios": [
+      "typical",
+      "complex",
+      "failure"
+    ],
+    "protocolVersion": "1.0",
+    "contractVersion": "life-studio-preview-v1",
+    "files": [
+      {
+        "path": "canvas.html",
+        "sha256": "c387b0353f3dc8bfb7810ba691b52b3725a2aaac0b62f731b12cf4dfac954d68"
+      },
+      {
+        "path": "canvas.js",
+        "sha256": "44924a03824f7ba9885c21b0436671ce27e8bfc53db2ea646b85c2e6893af5de"
+      },
+      {
+        "path": "index.html",
+        "sha256": "cd43de41081bf76e30a156564987e302c4ebdeb8deefeddc4f15c8f5eb45757d"
+      },
+      {
+        "path": "mock-studio.js",
+        "sha256": "df8f6fccabe2e600024122e84b72bafa7690157d3d2fda22f6b4716c06626d49"
+      },
+      {
+        "path": "preview-bootstrap.js",
+        "sha256": "518ddc44129c046a18c385fc56bf3a8e2b82796140d444e5a05fb155713d7359"
+      },
+      {
+        "path": "preview-host.js",
+        "sha256": "32b5d4f1f087cbf5ffc0864cc1c18e0c6c417f7fa6d967402877e5919e1429cf"
+      },
+      {
+        "path": "preview.css",
+        "sha256": "f03241cffff1258d3589e56b00cb8109234d65bb0a09dbcf17e7195fcb5ca318"
+      },
+      {
+        "path": "sample-camera.svg",
+        "sha256": "55720c51dfe4004fbdc8d53505ce887b3656079bd2ea6e51a7e6cad02a0eeeb2"
+      },
+      {
+        "path": "scenarios/complex.json",
+        "sha256": "c26815fda92cc698646d6803ace79473c05030ce841bcf9df54aa1bd76f9e475"
+      },
+      {
+        "path": "scenarios/failure.json",
+        "sha256": "730cbd80d3fc932832c5857deca47c7c0e0a7515b5cd82045b36eccdc95ebfd7"
+      },
+      {
+        "path": "scenarios/typical.json",
+        "sha256": "6d9ac21bcd0539bfa5d559e6b458a2f03f87017c8999e4d196b5f2135e85ca0a"
+      },
+      {
+        "path": "scenarios.js",
+        "sha256": "357074cbefcac6c35d49433563404a71146f68a75d123c013db24dc5361ce89c"
+      },
+      {
+        "path": "settings.js",
+        "sha256": "02a31a4c6e91a1af00b5179f87c9e7ed539f138415d82cd2397ca5529732822a"
+      }
+    ]
+  },
+  "app": {
+    "entry": "index.html",
+    "sourceDirectory": "runtime",
+    "files": [
+      {
+        "path": "index.html",
+        "sha256": "2e2a4170fc07318cc0b1ba7750e8ba8d89e0a5f423d5847e4b59ff261408e5d3"
+      },
+      {
+        "path": "config.js",
+        "sha256": "8a4e7f59ae8834a0919f9949430aee30457f9449613d84182b0b4c3de27b7a94"
+      },
+      {
+        "path": "styles.css",
+        "sha256": "b6c481c9629c0a84bbc41b5e675a77fe5e6a55f35fd15fef31f5d05841c6798c"
+      },
+      {
+        "path": "tabs.css",
+        "sha256": "da004b63c8d85dff8ca686d705366511c4c88cae0d01391eba5d8522d3aa10f5"
+      },
+      {
+        "path": "i18n.js",
+        "sha256": "201b5bd0b45b9b58cd2a737d670321db72b1bc1f73179d824495a078a9fb0308"
+      },
+      {
+        "path": "life-bridge.js",
+        "sha256": "17cdc028804b9c4d8dd74451fe44296bedaf4c55188ca5fd4eab6d2b56a1a2e4"
+      },
+      {
+        "path": "phone-network.js",
+        "sha256": "20bbb3aca160c227049154157e3731fdd484aa913282c5ceba38e75f2b408843"
+      },
+      {
+        "path": "studio-runtime.js",
+        "sha256": "e0a85ef207bcd443f63ce6dfcb59a922ede162121aa6bcf8364f544cce6378ad"
+      },
+      {
+        "path": "dashboard.js",
+        "sha256": "5f25a8efa226d75174d716fc8f22e02a623d775d488de20e731821a4fce0efcb"
+      },
+      {
+        "path": "favorite-metadata.js",
+        "sha256": "1916d872786f3d7f39cdc42bba7f2dc18c4e02ed09dacbcf46d956e1b3127563"
+      },
+      {
+        "path": "favorite-scenes.js",
+        "sha256": "7de51b2d12267d72f2deb1bb07f15f0d1a92023049c682b2eadd4bb78ad305fd"
+      },
+      {
+        "path": "favorite-devices.js",
+        "sha256": "9188c52950c3daeaf5179c720f3b89dfe220d498a87e32f9e629dd6f09c66d41"
+      },
+      {
+        "path": "favorite-speaker.js",
+        "sha256": "c6505548c4daf28ed5b4b422953fc397859ab46f63c1b350a63f9e46cd33d350"
+      },
+      {
+        "path": "space-control.js",
+        "sha256": "6cbeebd8171eca2092c58be48f63475d7e04c1dac2e4a6f53c9929c2aa6b2e2e"
+      },
+      {
+        "path": "studio-tabs-runtime.js",
+        "sha256": "fb4d370acf86f7073c23eb4dfa61fbc552726943f2dca2a41f9207685a364d21"
+      },
+      {
+        "path": "space-filter.js",
+        "sha256": "0d14eff5bf9697ee19e7b88d06572c6feaf85b6bd771ed07e0cd1223fb21146a"
+      },
+      {
+        "path": "studio-tabs.js",
+        "sha256": "dd354c99b1e10240a9caa19684c08d55c3976c846eb5f9c90365bdec5fb264ab"
+      },
+      {
+        "path": "camera-session-provider.js",
+        "sha256": "336cec1ae0f2f27cf990a49567f04aeba5123fa2c8feb311c4a258513946cab1"
+      },
+      {
+        "path": "camera-webrtc-readiness.js",
+        "sha256": "85c3780a26820cd0f0c08a45100d29ea6d639a77a26fdfcbef40ae185b032d64"
+      },
+      {
+        "path": "camera-webrtc-runtime.js",
+        "sha256": "65a8b07d0456951d4342346b60b9eea6cce7090ec2c0fdeffe0eb41ef4fedcc5"
+      },
+      {
+        "path": "assets/device-curtain.svg",
+        "sha256": "299c134ae17179701435f241d87b9588998a8f66fbc592f22d9ad87671d2cca9"
+      },
+      {
+        "path": "assets/device-light-on.svg",
+        "sha256": "b778ff8636ea1633208c03f2dd96178560a6a69a3983ec2df843262f6ffe6aff"
+      },
+      {
+        "path": "assets/favorite-device-climate-desaturate.svg",
+        "sha256": "a5ccf81eea17f3ca2205ae77536b91ec0abc2c85f27e1b511c0ec781b45e4e81"
+      },
+      {
+        "path": "assets/favorite-device-climate.svg",
+        "sha256": "cdcc19534bfd2528b023b5a2e2c27c6c23f92169d9eb6ed0f4c39b0621c55e67"
+      },
+      {
+        "path": "assets/favorite-device-contact.svg",
+        "sha256": "88f11ab68d393a1941c9cf51257066d40b271d6c6b01896db34b95b69021720b"
+      },
+      {
+        "path": "assets/favorite-device-curtain-action.svg",
+        "sha256": "941e944ee775f1c03862d902d003d9b01ba49b6e8a78856a2b2f9066084fbb91"
+      },
+      {
+        "path": "assets/favorite-device-light-desaturate.svg",
+        "sha256": "8082c39a30983be3b02b73ccfebb42b3f90f3b228c66f992a858a2970d5f1ffc"
+      },
+      {
+        "path": "assets/favorite-device-light-off.svg",
+        "sha256": "94b991458214c8e52d72bbcca1a81dcf742c0667dfc4e3778ba4e964ee2703d1"
+      },
+      {
+        "path": "assets/favorite-device-lock-action.svg",
+        "sha256": "8c11e4616604c9e182e4062d1b556346d73c986171b808a8fb4e150f74e1abf8"
+      },
+      {
+        "path": "assets/favorite-device-lock-symbol.svg",
+        "sha256": "68c1fc3746bb20a9637442e51f00dce0f53288f8402535316f7b431d85188fde"
+      },
+      {
+        "path": "assets/favorite-device-lock.svg",
+        "sha256": "66b128e2551b3246c828248ce6f6f792fd88313348455a2e1bf1f725dd0b412a"
+      },
+      {
+        "path": "assets/favorite-device-offline.svg",
+        "sha256": "ff0d92406ba9dea686646e1aeff60d8994c60d32e0cc0a4359bcbb224ded2a18"
+      },
+      {
+        "path": "assets/favorite-device-presence.svg",
+        "sha256": "5380db111c6f4d47fb965d85c177dd1963b2957a98ec83ef33f0be66b172b716"
+      },
+      {
+        "path": "assets/favorite-device-unlock-action.svg",
+        "sha256": "30d8ecb0f81b8a13ba353d7b7b26670c47fe5d91ff5bf7990d8e06ca95056116"
+      },
+      {
+        "path": "assets/favorite-device-warning.svg",
+        "sha256": "fdb5894c7faab0ce5c38a2278a34b6efe675bac8cbf23ef859f249cefa566bc0"
+      },
+      {
+        "path": "assets/favorite-scene-failed.svg",
+        "sha256": "fb62caedc7b96c8e83f9051f426d88428bb1bcc2b3b69a874ae9738d2030a974"
+      },
+      {
+        "path": "assets/icon-add.svg",
+        "sha256": "3c2d9e0713fa02f1e744c6b580e70fdda0ca0e5238f4943650507c979fad9bd9"
+      },
+      {
+        "path": "assets/icon-loading.svg",
+        "sha256": "71b397d152aabc99409d1e5d120bda1be5c3eb66a2d02e8a8495bc8ff0ac403d"
+      },
+      {
+        "path": "assets/icon-power.svg",
+        "sha256": "a64ef8400fc2accb1b9d1fd45fa4bdcd3dd8e8921d59730484f2a873e9207c28"
+      },
+      {
+        "path": "assets/space-climateBase.svg",
+        "sha256": "245c59c18d64192868e643760f79507a95144a7834d73020ac9a0efd86dd06a2"
+      },
+      {
+        "path": "assets/space-climateOff.svg",
+        "sha256": "0fc16914d91cb1b63c062c220078a8b8bdff03d0dd83c7beedf7dd72a355d53c"
+      },
+      {
+        "path": "assets/space-climateOn.svg",
+        "sha256": "e25025b796d314deebea766fb6ead2db4e6245c0b7ddcc97446fee928595057b"
+      },
+      {
+        "path": "assets/space-climateSymbol.svg",
+        "sha256": "0eccfb2863eaf22400af53567f09fe24cbe8a6a46d65c54f702fff55b64a9776"
+      },
+      {
+        "path": "assets/space-close.svg",
+        "sha256": "5457f092637d5d4d14e1ab7907ea8ecfd44ded038f5d6317c4279c1da8096e9d"
+      },
+      {
+        "path": "assets/space-device-climate.svg",
+        "sha256": "303df9576d78b2f87d2a6f655f1254d75b4c6a52ec65bc7d032951e0b6fa359f"
+      },
+      {
+        "path": "assets/space-lightBase.svg",
+        "sha256": "3d1c16bf859bc9fa6e03bdb34a9dff6bc00efc52d463ad92d3fda33517770448"
+      },
+      {
+        "path": "assets/space-off.svg",
+        "sha256": "e72b5b69f51da147624d1758a3c606d450fb0f78e2dc75131c0afebe70d7a95e"
+      },
+      {
+        "path": "assets/space-on.svg",
+        "sha256": "b23ad8b0a3c37aac077ea3b59aa58458913e165e6a9e60c8ef905dfc00e6aeae"
+      },
+      {
+        "path": "assets/space-open.svg",
+        "sha256": "ca6e345df00e3dea0d1b0b379a641bb2e1c82d306b220fc14ee4ae1f81a0706b"
+      },
+      {
+        "path": "assets/space-shadeBase.svg",
+        "sha256": "9acd8d2907cabea9842c2bdba9a1f245fb3a514a20bb569aff91e8cbcd5309a7"
+      },
+      {
+        "path": "assets/space-shadeSymbol.svg",
+        "sha256": "442e35c73fa23156c9f30286e418b394a61435fdbf5f245c375e77e305b318e2"
+      },
+      {
+        "path": "assets/space-stop.svg",
+        "sha256": "b5bf9d59bbb1b2b6908758852e008caaee4e7558662b89edc9ebfb3f5211659a"
+      }
+    ]
+  }
+}

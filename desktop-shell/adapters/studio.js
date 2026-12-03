@@ -143,6 +143,44 @@ function createStudioAdapter(cfg) {
     return { ok: failures.length === 0, failures, via: isTrait ? 'trait' : 'command' };
   }
 
+  // ---------- 部署：场景 / 自动化 / 空间图 ----------
+  async function listScenes(params) {
+    needSession();
+    const qs = new URLSearchParams(Object.assign({ pageNum: 1, pageSize: 200, orderBy: 'createTime desc', includeMetadata: 'false' }, params || {}));
+    const b = unwrap(await jfetch('/open/api/v1/scenes?' + qs.toString(), { headers: authHeaders() }));
+    return Array.isArray(b) ? b : (b && (b.data || b.list)) || [];
+  }
+  /** 创建场景：{ name, config: { actions, metadata? }, autoSuffixOnDuplicate? } → sceneId */
+  async function createScene(payload) {
+    needSession();
+    const id = unwrap(await jfetch('/open/api/v1/scenes', { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) }));
+    return typeof id === 'string' ? id : (id && (id.sceneId || id.id)) || null;
+  }
+  async function deleteScenes(sceneIds) { needSession(); return unwrap(await jfetch('/open/api/v1/scenes/delete', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ sceneIds: [].concat(sceneIds) }) })); }
+
+  async function listAutomations(params) {
+    needSession();
+    const qs = new URLSearchParams(Object.assign({ pageNum: 1, pageSize: 200, orderBy: 'createTime desc' }, params || {}));
+    const b = unwrap(await jfetch('/open/api/v1/automations?' + qs.toString(), { headers: authHeaders() }));
+    return Array.isArray(b) ? b : (b && (b.data || b.list)) || [];
+  }
+  /** 创建自动化：{ name?, definitionType: 'SCRIPT_JSON', config } → automationId */
+  async function createAutomation(payload) {
+    needSession();
+    const body = Object.assign({ definitionType: 'SCRIPT_JSON' }, payload || {});
+    const id = unwrap(await jfetch('/open/api/v1/automations', { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) }));
+    return typeof id === 'string' ? id : (id && (id.automationId || id.id)) || null;
+  }
+  async function deleteAutomations(ids) { needSession(); return unwrap(await jfetch('/open/api/v1/automations/delete', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ automationIds: [].concat(ids) }) })); }
+  async function executeAutomation(automationId, triggerNodeId) { needSession(); return unwrap(await jfetch('/open/api/v1/automations/manual-triggers/execute', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ automationId, triggerNodeId }) })); }
+
+  /** 导入空间图（部署第一步）：mode=merge|replace_conflicts|replace_all */
+  async function importSpaceGraph(ontology, mode) {
+    needSession();
+    const m = mode || 'replace_conflicts';
+    return unwrap(await jfetch('/open/api/v1/space-graph/import?mode=' + encodeURIComponent(m), { method: 'POST', headers: authHeaders(), body: JSON.stringify(ontology || {}) }));
+  }
+
   /** 订阅指定功能点（items: [{deviceId, endpointId, functionCode, traitCodes:[]}]，单批≤20） */
   async function subscribeTraits(items) {
     needSession();
@@ -186,6 +224,9 @@ function createStudioAdapter(cfg) {
     getDeviceDefinitions,
     subscribeTraits,
     executeScene,
+    listScenes, createScene, deleteScenes,
+    listAutomations, createAutomation, deleteAutomations, executeAutomation,
+    importSpaceGraph,
     connectWs,
     onEvent: (cb) => { listeners.add(cb); return () => listeners.delete(cb); },
     close,

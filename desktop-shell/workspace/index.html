@@ -87,6 +87,66 @@
   /* 3D */
   .stage{position:relative;flex:1;min-height:300px;background:var(--stage);}
   #view{position:absolute;inset:0;}
+  .artifacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;}
+  .artifact-card{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;}
+  .ac-top{display:flex;gap:9px;align-items:flex-start;min-width:0;}
+  .ac-ic{font-size:17px;line-height:1.1;}
+  .ac-meta{min-width:0;}
+  .ac-name{font-size:12px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ac-sub{font-size:10.5px;color:var(--muted);margin-top:2px;letter-spacing:.04em;}
+  .ac-acts{display:flex;gap:6px;margin-top:10px;}
+  .ac-acts button{flex:1;font-size:11px;padding:4px 0;border:1px solid var(--line2);background:#fff;border-radius:6px;cursor:pointer;color:var(--fg);}
+  .ac-acts button.p{background:#14140f;border-color:#14140f;color:#fff;}
+  .ac-acts button:hover{opacity:.86;}
+  .fp-mask{position:fixed;inset:0;z-index:300;background:rgba(10,10,12,.42);display:none;align-items:center;justify-content:center;}
+  .fp-mask.open{display:flex;}
+  .fp-box{width:min(920px,94%);max-height:88%;background:var(--panel);border:1px solid var(--line2);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45);}
+  .fp-hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700;}
+  .fp-hd .sub{font-weight:400;font-size:11px;color:var(--dim);}
+  .fp-hd .x{margin-left:auto;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;}
+  .fp-body{display:flex;min-height:0;flex:1;}
+  .fp-canvas{flex:1;min-width:0;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto;}
+  .fp-canvas .wrap{position:relative;line-height:0;cursor:crosshair;}
+  .fp-canvas img{max-width:100%;max-height:56vh;user-select:none;-webkit-user-drag:none;}
+  .fp-canvas svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;}
+  .fp-side{width:280px;flex:none;border-left:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:9px;overflow:auto;}
+  .fp-side .step{font-size:11.5px;color:var(--muted);line-height:1.55;}
+  .fp-side .kv{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);}
+  .fp-side .kv b{color:var(--fg);font-family:ui-monospace,Menlo,monospace;font-weight:500;}
+  .fp-side input[type=number]{flex:1;min-width:0;font-size:12px;padding:6px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--panel2);color:var(--fg);}
+  .fp-side .btn{font-size:12px;padding:8px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--panel);color:var(--fg);cursor:pointer;text-align:center;}
+  .fp-side .btn.p{background:var(--active);color:var(--active-fg);border-color:var(--active);}
+  .fp-side .btn[disabled]{opacity:.45;cursor:not-allowed;}
+  .fp-side .res{font-size:11.5px;color:var(--muted);line-height:1.6;white-space:pre-wrap;}
+  .devpop{position:absolute;z-index:20;width:236px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 11px 11px;box-shadow:0 12px 34px rgba(0,0,0,.35);display:none;}
+  .devpop.open{display:block;}
+  .devpop .dh{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;}
+  .devpop .dh .dot{width:6px;height:6px;border-radius:50%;background:var(--dim);flex:none;}
+  .devpop .dh .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .devpop .dh .x{border:0;background:transparent;color:var(--dim);cursor:pointer;font-size:13px;line-height:1;padding:0 2px;}
+  .devpop .sub{font-size:10px;color:var(--dim);margin:3px 0 8px;font-family:ui-monospace,Menlo,monospace;}
+  .devpop .rl{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--dim);margin-top:5px;}
+  .devpop .rl span{flex:none;width:22px;}
+  .devpop .rl input[type=range]{flex:1;min-width:0;height:14px;accent-color:var(--fg);}
+  .devpop .rl b{flex:none;width:40px;text-align:right;font-weight:500;color:var(--muted);font-family:ui-monospace,Menlo,monospace;}
+  .devpop .sw{width:34px;height:18px;border-radius:99px;background:var(--line2);position:relative;flex:none;cursor:pointer;transition:background .15s;}
+  .devpop .sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;}
+  .devpop.on .sw{background:var(--active);}
+  .devpop.on .sw::after{left:18px;background:var(--active-fg);}
+  .devpop .to{display:flex;align-items:center;gap:8px;margin-top:2px;}
+  .devpop .to .lb{flex:1;font-size:11px;color:var(--muted);}
+  .devpop .hint{font-size:10px;color:var(--dim);margin-top:8px;padding-top:7px;border-top:1px solid var(--line);}
+  .plan2d{position:absolute;inset:0;display:none;flex-direction:column;background:#fdfdfb;z-index:20;}
+  .plan2d.on{display:flex;}
+  body.show-plan2d .plan2d{display:flex;}
+  .plan2d-bar{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);background:#fff;font-size:11.5px;color:var(--muted);}
+  .plan2d-bar b{font-size:11.5px;letter-spacing:.1em;color:var(--fg);font-weight:700;}
+  .plan2d-bar button{font-size:11px;padding:3px 10px;border:1px solid var(--line2);background:#fff;border-radius:6px;cursor:pointer;color:var(--fg);}
+  .plan2d-bar button#plan2d-fit{margin-left:auto;}
+  .plan2d-body{flex:1;min-height:0;overflow:hidden;background:#fafaf9;}
+  .plan2d svg{width:100%;height:100%;display:block;}
+  .plan2d .dev{cursor:pointer;transition:fill .15s;}
+  .plan2d .dev:hover{stroke:#111;stroke-width:120;}
   .stage .tag{position:absolute;top:10px;left:12px;font-size:10px;letter-spacing:.14em;color:var(--dim);font-family:ui-monospace,Menlo,monospace;z-index:2;}
   .stage .hint{position:absolute;bottom:8px;right:12px;font-size:10.5px;color:var(--dim);z-index:2;}
   .vctl{position:absolute;display:flex;gap:5px;z-index:6;}
@@ -118,8 +178,53 @@
   .ctl .sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;}
   .ctl.on .sw{background:var(--active);}
   .ctl.on .sw::after{left:18px;background:var(--active-fg);}
+  .devctl .rrow{padding:6px 6px 4px;border-radius:8px;}
+  .devctl .rrow:hover{background:var(--chip);}
+  .devctl .rtop{display:flex;align-items:center;gap:7px;font-size:11.5px;}
+  .devctl .rtop .dot{width:6px;height:6px;border-radius:50%;background:var(--dim);flex:none;}
+  .devctl .rrow.on .rtop .dot{background:var(--fg);}
+  .devctl .rtop .rn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);}
+  .devctl .rrow.on .rtop .rn{color:var(--fg);}
+  .devctl .rline{display:flex;align-items:center;gap:6px;margin:3px 0 0 13px;font-size:10px;color:var(--dim);}
+  .devctl .rline span{flex:none;width:22px;}
+  .devctl .rline input[type=range]{flex:1;min-width:0;height:14px;accent-color:var(--fg);}
+  .devctl .rline b{flex:none;width:38px;text-align:right;font-weight:500;color:var(--muted);font-family:ui-monospace,Menlo,monospace;}
+  .devctl .rrow .sw{cursor:pointer;width:34px;height:18px;border-radius:99px;background:var(--line2);position:relative;flex:none;transition:background .15s;}
+  .devctl .rrow .sw::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;}
+  .devctl .rrow.on .sw{background:var(--active);}
+  .devctl .rrow.on .sw::after{left:18px;background:var(--active-fg);}
+  .devctl .rrow.offline{opacity:.45;}
+  .devctl .rrow.offline .sw{pointer-events:none;}
 
+
+  .mem-flags{display:flex;flex-direction:column;gap:10px;}
+  .mem-flag{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line2);border-radius:10px;}
+  .mem-flag .tx{flex:1;min-width:0;}
+  .mem-flag .t{font-size:12.5px;font-weight:600;}
+  .mem-flag .d{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5;}
+  .mem-sw{width:40px;height:22px;border-radius:99px;background:var(--line2);position:relative;cursor:pointer;flex:none;transition:background .15s;}
+  .mem-sw::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s;}
+  .mem-sw.on{background:var(--active);}
+  .mem-sw.on::after{left:20px;background:var(--active-fg);}
+  .mem-card{border:1px solid var(--line2);border-radius:10px;padding:12px 14px;}
+  .mem-sum{font-size:11.5px;color:var(--muted);white-space:pre-wrap;line-height:1.6;max-height:180px;overflow:auto;font-family:ui-monospace,Menlo,monospace;}
+  .mem-acts{display:flex;gap:8px;margin-top:10px;}
+  .mem-acts .btn{font-size:11px;padding:5px 10px;}
+  .mem-list{display:flex;flex-direction:column;gap:6px;}
+  .mem-item{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border:1px solid var(--line2);border-radius:9px;}
+  .mem-item .bg{font-size:10px;padding:2px 7px;border-radius:99px;background:var(--chip);color:var(--muted);flex:none;}
+  .mem-item .tx{flex:1;min-width:0;font-size:12px;line-height:1.55;}
+  .mem-item .rm{border:0;background:transparent;color:var(--dim);cursor:pointer;font-size:13px;}
+  .mem-add{display:flex;gap:8px;margin-top:12px;}
+  .mem-add input{flex:1;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;color:var(--fg);font-size:12px;outline:none;}
+  .mem-add .btn{font-size:11.5px;padding:8px 12px;}
+  .mem-danger{display:flex;align-items:center;gap:12px;margin-top:18px;padding:12px 14px;border:1px solid var(--line2);border-radius:10px;}
+  .mem-danger .t{font-size:12.5px;font-weight:600;}
+  .mem-danger .d{font-size:11px;color:var(--muted);margin-top:3px;}
+  .mem-danger .btn{margin-left:auto;font-size:11.5px;padding:6px 12px;}
+  .btn.danger{color:#d93025;border-color:#f0c4c0;}
   /* 搭子 · 技能 · 连接器 */
+  .pcard.flash{box-shadow:0 0 0 2px var(--fg) inset;transition:box-shadow .2s;}
   .pr-head{padding:14px 16px 0;}
   .pr-title{font-size:15px;font-weight:800;letter-spacing:.02em;}
   .pr-sub{font-size:11.5px;color:var(--muted);margin-top:4px;}
@@ -327,7 +432,104 @@
     activeId = id;
     Object.keys(panelEls).forEach(k => panelEls[k].classList.toggle('active', k === id));
     if (rerender !== false) renderTabs();
-    if (tabs.find(t => t.id === id && t.type === 'twin') && refs) resize3D();
+    const _t = tabs.find(t => t.id === id);
+    if (_t && _t.type === 'twin' && refs) resize3D();
+    if (_t && _t.type === 'files' && panelEls[id]) hydrateArtifacts(panelEls[id]);
+  }
+
+  const fmtSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B');
+  async function hydrateArtifacts(panel) {
+    const box = panel && panel.querySelector('#artifacts');
+    if (!box) return;
+    const r = (window.aqara && window.aqara.listArtifacts) ? await window.aqara.listArtifacts() : null;
+    const items = (r && r.items) || [];
+    if (!items.length) { box.innerHTML = '<div class="dhint">还没有产物包。让 Agent 跑一次 H5 / 3D 生成，导出到 library/generated 即可出现在这里。</div>'; return; }
+    box.innerHTML = items.map((f) => `
+      <div class="artifact-card" data-f="${f.name}">
+        <div class="ac-top"><span class="ac-ic">${f.ext === 'zip' ? '📦' : f.ext === 'json' ? '🧩' : '🌐'}</span>
+          <div class="ac-meta"><div class="ac-name" title="${f.name}">${f.name}</div><div class="ac-sub">${f.ext.toUpperCase()} · ${fmtSize(f.size)}</div></div></div>
+        <div class="ac-acts"><button data-act="open">打开</button><button data-act="save" class="p">下载</button></div>
+      </div>`).join('');
+    box.querySelectorAll('.artifact-card').forEach((card) => {
+      const name = card.getAttribute('data-f');
+      card.querySelector('[data-act="open"]').addEventListener('click', () => {
+        if (window.aqara && window.aqara.openLibraryItem) window.aqara.openLibraryItem('generated/' + name);
+      });
+      card.querySelector('[data-act="save"]').addEventListener('click', async () => {
+        const r2 = (window.aqara && window.aqara.saveArtifact) ? await window.aqara.saveArtifact(name) : null;
+        if (r2 && r2.ok) showToast('✓ 已另存为 ' + r2.path);
+        else if (r2 && !r2.canceled) showToast((r2 && r2.reason) || '保存失败');
+      });
+    });
+  }
+
+  const MEM_TYPE_LABEL = { preference: '偏好', fact: '事实', pattern: '习惯', decision: '决策' };
+  async function hydrateMemory(panel) {
+    const api = window.aqara || {};
+    const list = panel.querySelector('#mem-list');
+    const flagsBox = panel.querySelector('#mem-flags');
+    const sumEl = panel.querySelector('#mem-sum');
+    const cntEl = panel.querySelector('#mem-count');
+    if (!list) return;
+    let data = null;
+    try { data = await api.memoryGet(); } catch (_) {}
+    if (!data || !data.ok) { sumEl.textContent = '读取失败：' + ((data && data.reason) || '未知'); return; }
+    const flags = data.flags || {};
+    const defs = [
+      { k: 'read', t: '读取记忆', d: '新对话开始时把本项目的记忆摘要读给模型。' },
+      { k: 'write', t: '自动生成记忆', d: '允许 Agent 把对话里值得保留的事实与偏好写进项目记忆。' },
+      { k: 'consolidate', t: '记忆巩固', d: '添加记忆时自动去重、合并重复项。' },
+    ];
+    flagsBox.innerHTML = defs.map((f) => (
+      '<div class="mem-flag"><div class="tx"><div class="t">' + f.t + '</div><div class="d">' + f.d + '</div></div>' +
+      '<span class="mem-sw' + (flags[f.k] ? ' on' : '') + '" data-k="' + f.k + '"></span></div>'
+    )).join('');
+    flagsBox.querySelectorAll('.mem-sw').forEach((sw) => sw.addEventListener('click', async () => {
+      const k = sw.getAttribute('data-k');
+      const next = !sw.classList.contains('on');
+      sw.classList.toggle('on', next);
+      await api.memorySetFlags({ [k]: next });
+      showToast('已' + (next ? '开启' : '关闭') + '「' + (defs.find((d) => d.k === k) || {}).t + '」');
+      hydrateMemory(panel);
+    }));
+    sumEl.textContent = data.summary || '（暂无记忆）';
+    const items = data.items || [];
+    cntEl.textContent = items.length + ' 条';
+    list.innerHTML = items.length ? items.map((x) => (
+      '<div class="mem-item" data-id="' + x.id + '"><span class="bg">' + (MEM_TYPE_LABEL[x.type] || '记忆') + '</span>' +
+      '<span class="tx"></span><button class="rm" title="删除">×</button></div>'
+    )).join('') : '<div class="dhint">还没有记忆。可以让 Agent 记录，或手动添加一条。</div>';
+    list.querySelectorAll('.mem-item').forEach((row, i) => {
+      row.querySelector('.tx').textContent = items[i].text;
+      row.querySelector('.rm').addEventListener('click', async () => {
+        await api.memoryDelete(items[i].id);
+        hydrateMemory(panel);
+      });
+    });
+    panel.querySelector('#mem-add').onclick = async () => {
+      const inp = panel.querySelector('#mem-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      const r = await api.memoryAdd({ text, type: 'fact', source: 'user' });
+      if (r && r.ok) { inp.value = ''; showToast('已添加记忆'); hydrateMemory(panel); }
+    };
+    panel.querySelector('#mem-consolidate').onclick = async () => {
+      const r = await api.memoryConsolidate();
+      if (r && r.ok) { showToast('已整理去重'); hydrateMemory(panel); }
+    };
+    panel.querySelector('#mem-refresh').onclick = () => hydrateMemory(panel);
+    panel.querySelector('#mem-distill').onclick = () => {
+      if (window.aqaraChat) {
+        window.aqaraChat.send('请回顾本次会话，把值得长期记住的项目事实、用户偏好、明确的决策，整理成若干条，追加写入当前项目的 memory.json（保持既有结构：items[] 里每项 {type: "fact|preference|pattern|decision", text, source: "agent"}），不要删除已有条目。写完用一句话告诉我新增了哪几条。');
+        showToast('已交给 Agent 提炼本次会话');
+      }
+    };
+    panel.querySelector('#mem-clear').onclick = async () => {
+      if (!window.confirm('清空本项目的全部记忆？此操作不可撤销（对话记录不受影响）。')) return;
+      await api.memoryClear();
+      showToast('已清空记忆');
+      hydrateMemory(panel);
+    };
   }
 
   function renderTabs() {
@@ -367,6 +569,135 @@
     }
   });
 
+  // ---------- 户型图比例校准（全局提示条 + 独立定标弹窗） ----------
+  const planMeta = async () => {
+    try {
+      const st = (window.aqara && window.aqara.getState) ? await window.aqara.getState() : null;
+      const m = (st && st.ontology && st.ontology.model) || {};
+      const sp = ((st && st.spaces) || []).find((x) => x.id === (st && st.activeSpace)) || {};
+      return {
+        file: m.file || sp.modelFile || '',
+        name: m.projectName || sp.name || '户型',
+        ratioEstimated: !!(m.ratioEstimated || sp.ratioEstimated),
+        ratio: m.ratio || sp.ratio || 0,
+        sourcePath: m.sourcePath || sp.sourceImage || '',
+        spaceId: (st && st.activeSpace) || '',
+      };
+    } catch (_) { return { ratioEstimated: false, ratio: 0, sourcePath: '', spaceId: '' }; }
+  };
+  const planWarn = {
+    el: null, modal: null, img: null, p1: null, p2: null, px: 0, targetSpaceId: '', path: '', natural: [0, 0],
+  };
+  const ensurePlanWarnEl = () => {
+    if (planWarn.el && planWarn.el.isConnected) return planWarn.el;
+    const el = document.createElement('div');
+    el.id = 'aqara-plan-warn';
+    el.style.cssText = 'display:none;align-items:center;gap:10px;margin:8px 16px 0;padding:8px 12px;border-radius:8px;background:#fff7e6;border:1px solid #f0d9a8;color:#8a5a00;font-size:12px;';
+    el.innerHTML = '<span id="apw-text"></span><button id="apw-cal" style="margin-left:auto;border:1px solid #d8b26a;background:#fff;color:#8a5a00;border-radius:6px;font-size:11px;padding:4px 10px;cursor:pointer;">校准比例</button>';
+    const host = document.querySelector('.panel.active .pad') || document.querySelector('.panel .pad') || document.body;
+    host.prepend(el);
+    planWarn.el = el;
+    el.querySelector('#apw-cal').addEventListener('click', () => openCalibModal());
+    return el;
+  };
+  const syncPlanWarn = async () => {
+    try {
+      const m = await planMeta();
+      const el = ensurePlanWarnEl();
+      if (m.ratioEstimated) {
+        const t = el.querySelector('#apw-text');
+        if (t) t.textContent = '⚠ 当前空间「' + m.name + '」的比例是按 ' + (m.ratio ? Number(m.ratio).toFixed(2) : '9') + ' mm/px 估算的，尺寸可能不准（房间面积/门宽仅供参考）';
+        el.style.display = 'flex';
+      } else {
+        el.style.display = 'none';
+      }
+    } catch (_) {}
+  };
+
+  const openCalibModal = async () => {
+    const m = await planMeta();
+    const src = m.sourcePath || '';
+    if (!src) { showToast('找不到原始户型图，请用工具栏「户型图」重新选择'); return; }
+    const info = (window.aqara && window.aqara.imageInfo) ? await window.aqara.imageInfo(src) : null;
+    if (!info || !info.ok) { showToast('读取原图失败：' + ((info && info.reason) || '未知')); return; }
+    let mask = document.getElementById('aqara-calib');
+    if (!mask) {
+      mask = document.createElement('div');
+      mask.id = 'aqara-calib';
+      mask.className = 'fp-mask';
+      mask.innerHTML = '<div class="fp-box"><div class="fp-hd">校准户型比例 <span class="sub">在图上标出一段已知长度</span><button class="x">×</button></div>' +
+        '<div class="fp-body"><div class="fp-canvas"><div class="wrap" id="cal-wrap"><img id="cal-img" alt=""><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line id="cal-line" x1="0" y1="0" x2="0" y2="0" stroke="#141414" stroke-width="0.6" vector-effect="non-scaling-stroke"/><circle id="cal-p1" r="0.8" fill="#141414"/><circle id="cal-p2" r="0.8" fill="#141414"/></svg></div></div>' +
+        '<div class="fp-side"><div class="step">1）在图上点两个点，标出这段已知长度（如某面墙）。</div>' +
+        '<div class="kv">像素距离 <b id="cal-px">—</b></div>' +
+        '<div class="kv">实际长度 <input type="number" id="cal-mm" value="3000" step="10"> mm</div>' +
+        '<div class="kv">比例 <b id="cal-ratio">—</b> mm/px</div>' +
+        '<div class="btn p" id="cal-run" disabled>重新生成（覆盖当前空间）</div>' +
+        '<div class="res" id="cal-res"></div></div></div></div>';
+      document.body.appendChild(mask);
+      mask.querySelector('.x').addEventListener('click', () => mask.classList.remove('open'));
+      mask.addEventListener('click', (e) => { if (e.target === mask) mask.classList.remove('open'); });
+      const wrap = mask.querySelector('#cal-wrap');
+      const toPct = (q) => [(q[0] / planWarn.natural[0]) * 100, (q[1] / planWarn.natural[1]) * 100];
+      const upd = () => {
+        const mm = Number(mask.querySelector('#cal-mm').value);
+        if (!planWarn.px || !(mm > 0)) { mask.querySelector('#cal-ratio').textContent = '—'; return; }
+        mask.querySelector('#cal-ratio').textContent = (mm / planWarn.px).toFixed(4);
+      };
+      mask.querySelector('#cal-mm').addEventListener('input', upd);
+      wrap.addEventListener('click', (e) => {
+        const img = mask.querySelector('#cal-img');
+        const r = img.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+        if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+        const p = [nx * planWarn.natural[0], ny * planWarn.natural[1]];
+        if (!planWarn.p1 || planWarn.p2) { planWarn.p1 = p; planWarn.p2 = null; } else planWarn.p2 = p;
+        const c1 = mask.querySelector('#cal-p1'), c2 = mask.querySelector('#cal-p2'), ln = mask.querySelector('#cal-line');
+        c1.setAttribute('cx', toPct(planWarn.p1)[0]); c1.setAttribute('cy', toPct(planWarn.p1)[1]);
+        if (planWarn.p2) {
+          ln.setAttribute('x1', toPct(planWarn.p1)[0]); ln.setAttribute('y1', toPct(planWarn.p1)[1]);
+          ln.setAttribute('x2', toPct(planWarn.p2)[0]); ln.setAttribute('y2', toPct(planWarn.p2)[1]);
+          c2.setAttribute('cx', toPct(planWarn.p2)[0]); c2.setAttribute('cy', toPct(planWarn.p2)[1]);
+          planWarn.px = Math.hypot(planWarn.p2[0] - planWarn.p1[0], planWarn.p2[1] - planWarn.p1[1]);
+          mask.querySelector('#cal-px').textContent = Math.round(planWarn.px) + ' px';
+          upd(); mask.querySelector('#cal-run').disabled = false;
+        } else {
+          ln.setAttribute('x1', toPct(planWarn.p1)[0]); ln.setAttribute('y1', toPct(planWarn.p1)[1]);
+          ln.setAttribute('x2', toPct(planWarn.p1)[0]); ln.setAttribute('y2', toPct(planWarn.p1)[1]);
+          mask.querySelector('#cal-px').textContent = '再点第二个点';
+        }
+      });
+      mask.querySelector('#cal-run').addEventListener('click', async () => {
+        const mm = Number(mask.querySelector('#cal-mm').value);
+        if (!planWarn.px || !(mm > 0)) { showToast('请先标定一段长度'); return; }
+        const ratio = mm / planWarn.px;
+        const btn = mask.querySelector('#cal-run');
+        btn.disabled = true; btn.textContent = '重新识别中…';
+        mask.querySelector('#cal-res').textContent = '正在用新比例重新识别…';
+        const r = (window.aqara && window.aqara.floorplanVectorize) ? await window.aqara.floorplanVectorize({ path: planWarn.path, ratio, spaceId: planWarn.targetSpaceId }) : null;
+        btn.disabled = false; btn.textContent = '重新生成（覆盖当前空间）';
+        if (!r || !r.ok) { mask.querySelector('#cal-res').textContent = '失败：' + ((r && r.reason) || '未知'); return; }
+        mask.querySelector('#cal-res').textContent = '✓ 已按 ' + ratio.toFixed(4) + ' mm/px 重新生成';
+        showToast('✓ 比例已校准（' + ratio.toFixed(3) + ' mm/px）');
+        mask.classList.remove('open');
+        const onto = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+        if (onto && onto.ok) { try { window.__buildPlan2D(onto.model); } catch (_) {} window.dispatchEvent(new Event('aqara-show-2d')); }
+        window.dispatchEvent(new CustomEvent('aqara:activate-tab', { detail: 'twin' }));
+        setTimeout(syncPlanWarn, 800);
+      });
+    }
+    planWarn.path = info.path; planWarn.natural = [info.width, info.height]; planWarn.p1 = null; planWarn.p2 = null; planWarn.px = 0;
+    planWarn.targetSpaceId = m.spaceId || '';
+    mask.querySelector('#cal-img').src = info.preview;
+    mask.querySelector('#cal-px').textContent = '—';
+    mask.querySelector('#cal-ratio').textContent = '—';
+    mask.querySelector('#cal-res').textContent = '';
+    mask.querySelector('#cal-run').disabled = true;
+    mask.classList.add('open');
+  };
+  setInterval(syncPlanWarn, 2500);
+  setTimeout(syncPlanWarn, 1500);
+  window.addEventListener('aqara-refresh-warn', syncPlanWarn);
+
   // ---------- 项目管理（切换 / 新建）----------
   const $projmenu = document.getElementById('projmenu');
   let projects = [];
@@ -388,7 +719,11 @@
     (projects || []).forEach((p) => {
       const mi = document.createElement('div');
       mi.className = 'mi';
-      mi.innerHTML = '<span>' + (p === currentProj ? '● ' : '') + p + '</span><span class="k">' + (p === currentProj ? '当前' : '') + '</span>';
+      mi.style.display = 'flex';
+      mi.style.alignItems = 'center';
+      mi.style.gap = '8px';
+      mi.innerHTML = '<span class="pj-thumb" data-pj="' + p + '" style="width:38px;height:27px;flex:none;border:1px solid var(--line);border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff;font-size:10px;color:var(--dim);">·</span>' +
+        '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (p === currentProj ? '● ' : '') + p + '</span><span class="k">' + (p === currentProj ? '当前' : '') + '</span>';
       mi.addEventListener('click', async () => {
         $projmenu.classList.remove('open');
         if (window.aqara && window.aqara.switchProject) {
@@ -419,6 +754,22 @@
     });
     $projmenu.appendChild(nw);
     $projmenu.classList.add('open');
+    // 项目卡缩略图（取各项目当前空间的平面图）
+    if (window.aqara && window.aqara.projectThumb) {
+      $projmenu.querySelectorAll('[data-pj]').forEach(async (box) => {
+        const nm = box.getAttribute('data-pj');
+        const r = await window.aqara.projectThumb(nm);
+        if (r && r.ok && r.svg) {
+          const img = document.createElement('img');
+          img.src = r.svg;
+          img.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+          box.innerHTML = ''; box.appendChild(img);
+        } else {
+          box.textContent = '🧊';
+          box.style.fontSize = '13px';
+        }
+      });
+    }
   });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#projmore') && !e.target.closest('#projmenu')) {
@@ -446,7 +797,8 @@
     const bar = document.getElementById('ctxbar');
     if (!bar) return;
     const proj = (state && state.project && state.project.name) || '当前项目';
-    bar.innerHTML = '📍 <b>' + proj + '</b>' + (selected ? (' · <span class="sel">选中：' + selected + '</span>') : ' · <span>未选中</span>');
+    const demoTag = (state && state.demo) ? ' <span class="pbadge" style="vertical-align:middle;">示例</span>' : '';
+    bar.innerHTML = '📍 <b>' + proj + '</b>' + demoTag + (selected ? (' · <span class="sel">选中：' + selected + '</span>') : ' · <span>未选中</span>');
   }
   function reHighlight() {
     document.querySelectorAll('[data-send].selected').forEach((x) => x.classList.remove('selected'));
@@ -493,6 +845,10 @@
     if (type === 'twin') {
       panel.innerHTML = `
         <div class="stage"><div id="view"></div>
+          <div class="plan2d" id="plan2d">
+            <div class="plan2d-bar"><b>2D 户型</b><span id="plan2d-info">来自模型房间多边形 · 设备点位</span><span id="plan2d-warn" style="display:none;align-items:center;gap:8px;margin-left:12px;padding:3px 8px;border-radius:6px;background:#fff7e6;border:1px solid #f0d9a8;color:#8a5a00;font-size:11px;"><span id="plan2d-warn-text">比例按估算</span><button id="plan2d-cal" style="border:1px solid #d8b26a;background:#fff;color:#8a5a00;border-radius:5px;font-size:10.5px;padding:2px 8px;cursor:pointer;">校准比例</button></span><button id="plan2d-fit">适配窗口</button><button id="plan2d-close">回到 3D</button></div>
+            <div class="plan2d-body"><svg id="plan2d-svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+          </div>
           <div class="vctl tl" id="modes">
             <button data-mode="3d" class="on">3D</button>
             <button data-mode="plan">平面图</button>
@@ -505,7 +861,13 @@
             <button id="btnDay">☀︎ 白天</button>
             <button id="btnDev">设备</button>
             <button id="btnModel">模型</button>
+            <button id="btnOnto">图谱</button>
+            <button id="btnPlan2D">2D 户型</button>
+            <button id="btnFloorplan">户型图</button>
+            <button id="btnSpace">空间：—</button>
+            <button id="btnExpGraph">导出图谱</button>
           </div>
+          <div class="devpop" id="devpop"></div>
           <div class="param" id="param">
             <div class="ph">房间参数 · <span id="p-name">未选</span></div>
             <div class="pr"><span>面积</span><b id="p-area">—</b><span>尺寸</span><b id="p-size">—</b></div>
@@ -528,6 +890,21 @@
           </div>
         </div>`;
       init3D(panel.querySelector('#view'), panel);
+    } else if (type === 'memory') {
+      panel.innerHTML = `<div class="pad">
+        <div class="sec-title">记忆 / MEMORY</div>
+        <div class="dhint" style="text-align:left;padding:0 0 12px;">按项目隔离。开启「读取记忆」后，新对话会先读到这里的摘要；「自动生成」允许 Agent 在合适的时机把值得记的内容写进本项目的 memory.json。</div>
+        <div class="mem-flags" id="mem-flags"></div>
+        <div class="sec-title" style="margin-top:18px">记忆摘要</div>
+        <div class="mem-card"><div class="mem-sum" id="mem-sum">加载中…</div>
+          <div class="mem-acts"><button class="btn" id="mem-refresh">刷新</button><button class="btn" id="mem-consolidate">整理去重</button><button class="btn" id="mem-distill">从本次会话提炼</button></div>
+        </div>
+        <div class="sec-title" style="margin-top:18px">记忆条目 <span class="cnt" id="mem-count"></span></div>
+        <div class="mem-list" id="mem-list"></div>
+        <div class="mem-add"><input id="mem-input" placeholder="手动添加一条记忆，例如：客厅主灯常用 3000K / 40%"><button class="btn p" id="mem-add">添加</button></div>
+        <div class="mem-danger"><div><div class="t">删除全部记忆</div><div class="d">清空本项目的记忆条目，不影响资料库与对话记录。</div></div><button class="btn danger" id="mem-clear">删除</button></div>
+      </div>`;
+      hydrateMemory(panel);
     } else if (type === 'partners') {
       buildPartners(panel);
     } else if (type === 'library') {
@@ -560,16 +937,51 @@
       }));
     } else if (type === 'scenes') {
       panel.innerHTML = `<div class="pad">
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <div class="btn primary" id="sc-deploy">下发到 Studio</div>
+          <div class="btn" id="sc-pull">拉取场景</div>
+          <div class="btn" id="sc-pull-au">拉取自动化</div>
+        </div>
         <div class="sec-title">场景 / SCENES</div>
         <div class="chips">${(state.scenes || []).map(s => { const nm = (typeof s === 'string') ? s : ((s && s.name) || '场景'); return `<span class="chip" data-send="应用场景：${nm}">${nm}</span>`; }).join('')}</div>
         <div class="sec-title">自动化 / AUTOMATIONS</div>
-        <div class="cards">${(state.automations || []).map(a => `<div class="card"><div class="t">${a.title}</div><div class="d">${a.detail}</div></div>`).join('')}</div>
+        <div class="cards">${(state.automations || []).map(x => `<div class="card"><div class="t">${x.title || x.name || ''}</div><div class="d">${x.detail || ''}</div></div>`).join('')}</div>
+        <div class="sec-title">Studio 返回 / RESULT</div>
+        <div id="sc-result" class="pstatus" style="white-space:pre-wrap;max-height:220px;overflow:auto;"></div>
       </div>`;
+      const scBox = () => panel.querySelector('#sc-result');
+      const scDeploy = panel.querySelector('#sc-deploy');
+      if (scDeploy) scDeploy.addEventListener('click', async () => {
+        const plan = (window.aqara && window.aqara.studioDeployPlan) ? await window.aqara.studioDeployPlan() : null;
+        if (!plan || !plan.ok) { showToast('读取下发计划失败'); return; }
+        if (!plan.items.length) { showToast('state.json 里没有场景/自动化可下发'); return; }
+        if (!window.confirm('将下发 ' + plan.items.length + ' 项到 Studio（场景 ' + plan.scenes + ' / 自动化 ' + plan.automations + '），确认？')) return;
+        const r = (window.aqara && window.aqara.studioDeploy) ? await window.aqara.studioDeploy({ confirm: true, items: plan.items }) : null;
+        const okc = (r && r.results) ? r.results.filter((x) => x.ok).length : 0;
+        showToast((r && r.ok) ? ('✓ 下发完成 ' + okc + '/' + ((r.results || []).length)) : ('✗ ' + ((r && r.reason) || '下发失败')));
+        if (scBox()) scBox().textContent = JSON.stringify((r && r.results) || r, null, 2).slice(0, 800);
+      });
+      ['sc-pull', 'sc-pull-au'].forEach((id) => {
+        const b = panel.querySelector('#' + id);
+        if (!b) return;
+        b.addEventListener('click', async () => {
+          const kind = (id === 'sc-pull-au') ? 'automations' : 'scenes';
+          const r = (window.aqara && window.aqara.studioPull) ? await window.aqara.studioPull(kind) : null;
+          const list = (r && r.list) || [];
+          showToast('从 Studio 拉取 ' + (kind === 'automations' ? '自动化' : '场景') + ' ' + list.length + ' 个');
+          if (scBox()) scBox().textContent = JSON.stringify(list.slice(0, 8), null, 2).slice(0, 800);
+        });
+      });
     } else if (type === 'files') {
       panel.innerHTML = `<div class="pad">
         <div class="sec-title">方案文件 / FILES</div>
         ${(state.files || []).map(f => `<div class="file" data-send="打开并说明文件：${f.name}"><span class="ic">${f.type}</span><span class="fn">${f.name}</span><span class="fs">${f.size}</span></div>`).join('')}
+        <div class="sec-title" style="margin-top:20px;display:flex;align-items:center;gap:8px">产物包 / ARTIFACTS<button id="artifacts-refresh" style="margin-left:auto;font-size:10.5px;padding:2px 8px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer">刷新</button></div>
+        <div id="artifacts" class="artifacts"><div class="dhint">加载中…</div></div>
       </div>`;
+      hydrateArtifacts(panel);
+      const _ar = panel.querySelector('#artifacts-refresh');
+      if (_ar) _ar.addEventListener('click', () => hydrateArtifacts(panel));
     } else if (type === 'board') {
       const b = state.board || { todo: [], doing: [], done: [] };
       const col = (title, arr) => `<div class="col"><div class="h">${title}</div>${(arr || []).map(x => `<div class="task">${x.t}<div class="g">${x.g}</div></div>`).join('')}</div>`;
@@ -799,10 +1211,11 @@
     });
   }
 
+  let partnersTabMem = 'partners';
   async function buildPartners(panel) {
     await loadPartnersData();
     await loadSkillsData(true);
-    let tab = 'partners', cat = '全部', q = '';
+    let tab = partnersTabMem, cat = '全部', q = '';
 
     panel.innerHTML = `
       <div class="pr-head">
@@ -814,7 +1227,7 @@
         <span id="pr-bar2"></span>
       </div>
       <div class="pr-seg" id="pr-seg">
-        <button data-tab="partners" class="on">搭子</button>
+        <button data-tab="partners">搭子</button>
         <button data-tab="skills">技能</button>
         <button data-tab="connectors">连接器</button>
         <span class="sp"></span>
@@ -953,7 +1366,7 @@
       const blInstalled = !!(bl && bl.installed);
       const blAddon = !!(bl && bl.addonInstalled);
       const blBridge = !!(bl && bl.bridge);
-      const blenderCard = '<div class="pcard">' +
+      const blenderCard = '<div class="pcard" data-conn="blender">' +
         '<div class="top"><div class="pava">Bl</div>' +
         '<div><div class="pname">Blender ' + (blInstalled ? '<span class="pbadge mine">已检测到</span>' : '<span class="pbadge">未检测到</span>') + ' ' + (blAddon ? '<span class="pbadge mine">插件已装</span>' : '<span class="pbadge">插件未装</span>') + '</div>' +
         '<div class="pintro">' + (blInstalled ? ('版本 ' + (bl.version || '?') + ' · ' + (bl.appPath || '')) : '未检测到 Blender，请先安装') + '</div>' +
@@ -965,7 +1378,7 @@
         '</div></div>';
       const st = (window.aqara && window.aqara.studioStatus) ? await window.aqara.studioStatus() : null;
       const stOn = !!(st && st.connected);
-      const studioCard = '<div class="pcard">' +
+      const studioCard = '<div class="pcard" data-conn="studio">' +
         '<div class="top"><div class="pava">St</div>' +
         '<div><div class="pname">Studio ' + (stOn ? '<span class="pbadge mine">已连接</span>' : '<span class="pbadge">未连接</span>') + '</div>' +
         '<div class="pintro">' + (stOn ? ((st.baseUrl || '') + ' · 设备 ' + (st.devices || 0) + (st.hostId ? (' · host ' + st.hostId) : '')) : '连接局域网 Studio（空间运行时：设备状态 / 控制 / 入网）') + '</div>' +
@@ -973,7 +1386,7 @@
         '</div></div>' +
         '<div class="pfoot"><div class="btn primary" data-studio="1">' + (stOn ? '重新连接' : '配置并连接') + '</div>' +
         '<div class="btn" data-studio-refresh="1">刷新</div></div></div>';
-      let html = studioCard + blenderCard + '<div class="pcard">' +
+      let html = studioCard + blenderCard + '<div class="pcard" data-conn="aqara-cloud">' +
         '<div class="top"><div class="pava">Aq</div>' +
         '<div><div class="pname">Aqara 云接入 ' + (cfg ? '<span class="pbadge mine">已配置</span>' : '<span class="pbadge">未配置</span>') + '</div>' +
         '<div class="pintro">' + (cfg ? ((cred.kind || 'openapi') + ' · ' + cred.baseUrl) : '配置 OpenAPI 凭据（系统加密存储），供 Agent 查询 / 控制真实设备') + '</div></div></div>' +
@@ -987,7 +1400,7 @@
         html += list.map((x) => {
           const target = x.transport === 'http' ? (x.url || '') : ((x.command || '') + ' ' + (x.args || []).join(' ')).trim();
           const badge = x.enabled ? '<span class="pbadge mine">已启用</span>' : '<span class="pbadge">已停用</span>';
-          return '<div class="pcard"><div class="top"><div class="pava">' + (x.serverName || '?').slice(0, 1) + '</div>' +
+          return '<div class="pcard" data-conn="mcp:' + (x.id || x.name) + '"><div class="top"><div class="pava">' + (x.serverName || '?').slice(0, 1) + '</div>' +
             '<div><div class="pname">' + (x.name || x.serverName) + ' ' + badge + '</div>' +
             '<div class="pintro">' + (x.transport || '') + ' · ' + (target || '—') + '</div></div></div>' +
             '<div class="ptags"><span>mcp__' + x.serverName + '__*</span></div>' +
@@ -1031,13 +1444,14 @@
     }
 
     $seg.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
-      tab = b.getAttribute('data-tab'); cat = '全部';
+      tab = b.getAttribute('data-tab'); partnersTabMem = tab; cat = '全部';
       $seg.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
       renderBar();
       render();
     }));
     $q.addEventListener('input', () => { q = $q.value.trim(); render(); });
 
+    $seg.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.getAttribute('data-tab') === tab));
     renderBar();
     render();
   }
@@ -1061,6 +1475,7 @@
             <input id="lib-q" placeholder="搜索资料" />
             <div class="btn" id="lib-open-dir">打开目录</div>
             <div class="btn" id="lib-qr">扫码上传</div>
+            <div class="btn" id="lib-onto">图谱/模型</div>
             <div class="btn primary" id="lib-upload">本地上传</div>
           </div>
           <div class="lib-groups" id="lib-groups"></div>
@@ -1221,6 +1636,14 @@
       else if (r && !r.canceled) showToast(r.reason || '上传失败');
     });
     $('#lib-open-dir').addEventListener('click', () => { if (window.aqara && window.aqara.revealLibrary) window.aqara.revealLibrary(); });
+    $('#lib-onto').addEventListener('click', async () => {
+      const r = (window.aqara && window.aqara.importOntology) ? await window.aqara.importOntology() : null;
+      if (r && r.ok) {
+        await load(); await render();
+        showToast('✓ 已解析 ' + (r.summary && r.summary.files ? r.summary.files.length : 0) + ' 个文件（房间 ' + (r.rooms || 0) + ' / 设备 ' + (r.devices || 0) + '）');
+        const t = tabs.find((x) => x.type === 'devices'); if (t) activateTab(t.id); else addTab('devices', true);
+      } else if (r && !r.canceled) showToast((r && r.reason) || '导入失败');
+    });
     $('#lib-qr').addEventListener('click', () => openQrUpload(panel));
     $('#lib-clear').addEventListener('click', () => { sel.clear(); updateBar(); render(); });
     $('#lib-tosend').addEventListener('click', async () => {
@@ -1331,11 +1754,14 @@
     };
     const allMats = Object.values(M);
 
-    const rooms = (state.rooms && state.rooms.length) ? state.rooms : [
+    const DEFAULT_ROOMS = [
       { name: '客厅', c: [0, 1], w: 6, d: 4 },
       { name: '主卧', c: [-1.5, -2.5], w: 3, d: 3 },
       { name: '厨房', c: [1.5, -2.5], w: 3, d: 3 },
     ];
+    // 只使用具备布局信息（c/w/d）的房间；ontology 解析出的房间只有 name/area，不能用于此视图
+    const rooms = (state.rooms || []).filter((r) => r && Array.isArray(r.c) && r.w && r.d);
+    if (!rooms.length) rooms.push(...DEFAULT_ROOMS);
     const WALL_H = 1.25, WALL_T = 0.14;
     const floorMeshes = [];
 
@@ -1475,6 +1901,8 @@
     let usingGlb = false;
     const glbTarget = new THREE.Vector3(0, 0.8, 0);
     let glbFit = 13;
+    let wallGroups = [];
+    let lastCutKey = '';
     function applyCam() {
       camera.up.set(0, 1, 0);
       const tgt = usingGlb ? glbTarget : center;
@@ -1596,6 +2024,368 @@
       });
       const bmodel = panel.querySelector('#btnModel');
       if (bmodel) bmodel.addEventListener('click', openModelMenu);
+      const bexp = panel.querySelector('#btnExpGraph');
+      if (bexp) bexp.addEventListener('click', async () => {
+        if (!lastOnto) { showToast('请先点「图谱」构建 3D 场景'); return; }
+        const lv = (lastOnto.model && (lastOnto.model.levels || [])[0]) || {};
+        const nodes = [], edges = [];
+        const zoneIdByName = new Map();
+        (lv.rooms || []).forEach((r) => nodes.push({ id: 'Room:' + (r.id || r.name), nodeType: 'Room', properties: { name: r.name, boundary: r.boundary } }));
+        (lv.zones || []).forEach((z) => { const id = 'Zone:' + (z.id || z.name); zoneIdByName.set(z.name, id); nodes.push({ id, nodeType: 'Zone', properties: { name: z.name, boundary: z.boundary, area: z.area } }); });
+        (lv.walls || []).forEach((w) => nodes.push({ id: 'Wall:' + (w.id || w.name), nodeType: 'Wall', properties: { name: w.name, startPoint: w.startPoint, endPoint: w.endPoint, thickness: w.thickness, height: w.height } }));
+        (lv.doors || []).forEach((d) => nodes.push({ id: 'Door:' + (d.id || d.name), nodeType: 'Door', properties: { name: d.name, point: d.point, width: d.width, height: d.height, hostId: d.hostId } }));
+        (lv.windows || []).forEach((w) => nodes.push({ id: 'Window:' + (w.id || w.name), nodeType: 'Window', properties: { name: w.name, point: w.point, width: w.width, height: w.height, sillHeight: w.sillHeight, hostId: w.hostId } }));
+        const roomOfDevice = new Map();
+        const g = lastOnto.graph;
+        if (g && Array.isArray(g.nodes)) {
+          const byId = new Map(); const keyById = new Map();
+          g.nodes.forEach((n) => { const p = n.properties || {}; byId.set(n.id, n); if (n.nodeType === 'Device') keyById.set(n.id, p.deviceId || p.name); });
+          (g.edges || []).forEach((e) => { if (e.edgeType !== 'belongsTo') return; const k = keyById.get(e.source); const t = byId.get(e.target); if (k && t) roomOfDevice.set(k, (t.properties || {}).name || ''); });
+        }
+        (lv.devices || []).forEach((d) => {
+          const key = d.deviceId || String(d.resourceId || '').replace('studio:', '');
+          const nodeId = 'Device:' + (d.id || key);
+          nodes.push({ id: nodeId, nodeType: 'Device', properties: { deviceId: key, name: d.name, point: d.point, deviceTypesList: d.deviceTypesList || [], model: d.model } });
+          const zid = zoneIdByName.get(roomOfDevice.get(key));
+          if (zid) edges.push({ source: nodeId, target: zid, edgeType: 'belongsTo', properties: {} });
+        });
+        const graph = { nodes, edges, meta: { version: '3.3.0-draft', nodeCount: nodes.length, edgeCount: edges.length, generator: 'aqara-desktop-3d-export' } };
+        const r = (window.aqara && window.aqara.saveGraph) ? await window.aqara.saveGraph('spatial_graph_from_3d.json', graph) : null;
+        if (r && r.ok) showToast('✓ 已导出图谱：' + r.nodes + ' 节点 / ' + r.edges + ' 边 → ' + r.file);
+        else showToast((r && r.reason) || '导出失败');
+      });
+      // ---- 户型图矢量化：选图 → 图上点两点标定实际长度 → 生成户型 ----
+      // ---- 多空间切换：一个项目可有多个 3D 空间 ----
+      const bSpace = panel.querySelector('#btnSpace');
+      let spaceList = [];
+      const renderSpaceBtn = (spaces, activeId) => {
+        spaceList = spaces || [];
+        const cur = spaceList.find((x) => x.id === activeId) || spaceList[0];
+        if (bSpace) bSpace.textContent = '空间：' + (cur ? cur.name : '—');
+      };
+      const loadActiveSpace = async () => {
+        const r = (window.aqara && window.aqara.listSpaces) ? await window.aqara.listSpaces() : null;
+        if (!r || !r.ok) return;
+        renderSpaceBtn(r.spaces, r.activeSpace);
+        window.__activeSpaceId = r.activeSpace || '';
+        if (!r.spaces || !r.spaces.length) return;
+        const onto = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+        if (onto && onto.ok) {
+          try { buildOntologyScene(onto.model, onto.graph); } catch (_) {}
+          try { buildPlan2D(onto.model); } catch (_) {}
+          setTimeout(() => { try { fpApplyModel(onto.model); } catch (_) {} }, 60);
+          try { refreshPlanWarn(); } catch (_) {}
+          console.log('[3D] 已加载空间：', ((r.spaces.find((x) => x.id === r.activeSpace) || {}).name) || '');
+          window.__activeSpaceId = r.activeSpace || '';
+        }
+      };
+      const planMetaOf = async () => {
+        try {
+          const st = (window.aqara && window.aqara.getState) ? await window.aqara.getState() : null;
+          const m = (st && st.ontology && st.ontology.model) || {};
+          return { ratioEstimated: !!m.ratioEstimated, ratio: m.ratio || 0, sourcePath: m.sourcePath || '', file: m.file || '' };
+        } catch (_) { return {}; }
+      };
+      const refreshPlanWarn = async () => {
+        const warn = document.querySelector('#plan2d-warn');
+        if (!warn) return;
+        const m = await planMetaOf();
+        if (m.ratioEstimated) {
+          warn.style.display = 'inline-flex';
+          const txt = warn.querySelector('#plan2d-warn-text');
+          if (txt) txt.textContent = '比例按 ' + (m.ratio ? Number(m.ratio).toFixed(2) : '9') + ' mm/px 估算，尺寸可能不准';
+        } else {
+          warn.style.display = 'none';
+        }
+      };
+      const openCalibration = async () => {
+        const m = await planMetaOf();
+        const src = m.sourcePath || '';
+        if (!src) { showToast('找不到原始户型图，请用「户型图」按钮重新选择'); return; }
+        const info = (window.aqara && window.aqara.imageInfo) ? await window.aqara.imageInfo(src) : null;
+        if (!info || !info.ok) { showToast('读取原图失败：' + ((info && info.reason) || '未知')); return; }
+        if (!fp || !fp.mask || !fp.mask.isConnected) { fp = null; openFloorplan(); }
+        if (!fp || !fp.mask) { showToast('打开定标弹窗失败'); return; }
+        fp.mask.classList.add('open');
+        fp.path = info.path; fp.natural = [info.width, info.height]; fp.p1 = null; fp.p2 = null;
+        fp.targetSpaceId = window.__activeSpaceId || '';
+        const el = fp.mask;
+        el.querySelector('#fp-img').src = info.preview;
+        el.querySelector('#fp-empty').style.display = 'none';
+        el.querySelector('#fp-wrap').style.display = 'inline-block';
+        el.querySelector('#fp-px').textContent = '—';
+        el.querySelector('#fp-ratio').textContent = '—';
+        el.querySelector('#fp-res').textContent = '在原图上点两点标出已知长度，再点「生成户型」覆盖当前空间';
+        el.querySelector('#fp-run').disabled = true;
+        showToast('已载入原图，请标定一段已知长度');
+      };
+      // 事件委托：点击「校准比例」直接进入定标
+      document.addEventListener('click', (e) => {
+        const t = e.target;
+        if (t && t.id === 'plan2d-cal') { e.preventDefault(); openCalibration(); }
+      }, true);
+      refreshPlanWarn();
+      window.addEventListener('aqara-refresh-warn', () => { refreshPlanWarn(); });
+
+      const openSpaceMenu = () => {
+        if (!bSpace) return;
+        const old = document.getElementById('aqara-space-menu');
+        if (old) { old.remove(); return; }
+        const r = bSpace.getBoundingClientRect();
+        const m = document.createElement('div');
+        m.id = 'aqara-space-menu';
+        m.style.cssText = 'position:fixed;z-index:60;min-width:220px;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.28);padding:6px;font-size:12px;';
+        m.innerHTML = (spaceList.length ? spaceList.map((sp) => (
+          '<div data-id="' + sp.id + '" style="display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;cursor:pointer;">' +
+          '<span class="sp-thumb" data-thumb="' + sp.id + '" style="width:46px;height:34px;flex:none;border:1px solid var(--line);border-radius:5px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff;">' +
+          (sp.kind === 'glb' ? '<span style="font-size:14px;">🧊</span>' : '<span style="font-size:9px;color:var(--dim)">…</span>') + '</span>' +
+          '<span class="sp-name" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (sp.name || '未命名空间') + '</span>' +
+          (sp.id === (spaceList.find((x) => x.id === (window.__activeSpaceId || '')) || {}).id ? '<span style="color:var(--fg)">✓</span>' : '') +
+          '<span class="sp-acts" style="display:flex;gap:2px;flex:none;" data-acts="' + sp.id + '">' +
+          '<button data-rename="' + sp.id + '" title="重命名" style="border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:11px;padding:2px 4px;">✎</button>' +
+          '<button data-del="' + sp.id + '" title="从清单移除" style="border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:11px;padding:2px 4px;">🗑</button>' +
+          '</span>' +
+          '</div>'
+        )).join('') : '<div style="padding:10px;color:var(--dim)">还没有空间，先粘贴户型图或上传模型</div>');
+        // 异步填充缩略图（模型空间生成 2D 平面小图）
+        if (window.aqara && window.aqara.spaceThumb) {
+          m.querySelectorAll('[data-thumb]').forEach(async (box) => {
+            const id = box.getAttribute('data-thumb');
+            if (box.querySelector('img')) return;
+            const r = await window.aqara.spaceThumb(id);
+            if (r && r.ok && r.svg) {
+              const img = document.createElement('img');
+              img.src = r.svg; img.style.width = '100%'; img.style.height = '100%'; img.style.objectFit = 'cover';
+              box.innerHTML = ''; box.appendChild(img);
+            }
+          });
+        }
+        panel.appendChild(m);
+        const mw = m.getBoundingClientRect().width || 220;
+        const pr = panel.getBoundingClientRect();
+        m.style.left = Math.round(Math.max(8, Math.min(r.left, pr.width - mw - 10))) + 'px';
+        m.style.top = Math.round(r.bottom + 6) + 'px';
+        const close = () => m.remove();
+        setTimeout(() => document.addEventListener('mousedown', function h(e) { if (!m.contains(e.target)) { close(); document.removeEventListener('mousedown', h, true); } }, true), 0);
+        m.querySelectorAll('[data-id]').forEach((it) => it.addEventListener('click', async (ev) => {
+          if (ev.target && ev.target.closest && ev.target.closest('.sp-acts')) return;  // 点操作按钮不切换
+          const id = it.getAttribute('data-id');
+          close();
+          const rr = (window.aqara && window.aqara.setSpace) ? await window.aqara.setSpace(id) : null;
+          if (rr && rr.ok) { window.__activeSpaceId = id; showToast('已切换到「' + rr.space.name + '」'); await loadActiveSpace(); }
+          else showToast('切换失败：' + ((rr && rr.reason) || '未知'));
+        }));
+        // 重命名（行内编辑）
+        m.querySelectorAll('[data-rename]').forEach((btn) => btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const id = btn.getAttribute('data-rename');
+          const row = btn.closest('[data-id]');
+          const span = row.querySelector('.sp-name');
+          if (row.querySelector('input')) return;
+          const cur = span.textContent;
+          const inp = document.createElement('input');
+          inp.value = cur;
+          inp.style.cssText = 'flex:1;min-width:0;font-size:12px;padding:3px 6px;border:1px solid var(--line2);border-radius:5px;background:var(--panel2);color:var(--fg);';
+          span.replaceWith(inp);
+          inp.focus(); inp.select();
+          const commit = async () => {
+            const name = inp.value.trim();
+            if (!name || name === cur) { await loadActiveSpace(); m.remove(); return; }
+            const rr = (window.aqara && window.aqara.renameSpace) ? await window.aqara.renameSpace({ id, name }) : null;
+            if (rr && rr.ok) { showToast('已重命名为「' + rr.space.name + '」'); await loadActiveSpace(); }
+            else showToast('重命名失败：' + ((rr && rr.reason) || '未知'));
+            m.remove();
+          };
+          inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') commit(); if (e.key === 'Escape') { m.remove(); } });
+          inp.addEventListener('blur', commit);
+        }));
+        // 删除（二次确认：按钮变「确认删除」，3 秒后复原）
+        m.querySelectorAll('[data-del]').forEach((btn) => btn.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          if (btn.dataset.armed !== '1') {
+            btn.dataset.armed = '1';
+            btn.textContent = '确认删除';
+            btn.style.color = '#d93025';
+            setTimeout(() => { if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = '🗑'; btn.style.color = 'var(--muted)'; } }, 3000);
+            return;
+          }
+          const id = btn.getAttribute('data-del');
+          const rr = (window.aqara && window.aqara.deleteSpace) ? await window.aqara.deleteSpace({ id }) : null;
+          m.remove();
+          if (rr && rr.ok) { showToast('已移除「' + rr.removed.name + '」（文件仍保留在资料库）'); await loadActiveSpace(); }
+          else showToast('删除失败：' + ((rr && rr.reason) || '未知'));
+        }));
+      };
+      if (bSpace) bSpace.addEventListener('click', openSpaceMenu);
+      if (window.aqara && window.aqara.onSpaceChanged) {
+        window.aqara.onSpaceChanged((d) => { window.__activeSpaceId = d && d.id; loadActiveSpace(); });
+      }
+      setTimeout(() => { loadActiveSpace(); }, 2200);
+
+      const bfp = panel.querySelector('#btnFloorplan');
+      let fp = window.__fpModal || null;
+      const openFloorplan = () => {
+        if (fp && fp.mask && fp.mask.classList.contains('open')) { fp.mask.classList.remove('open'); return; }
+        if (!fp) {
+          const mask = document.createElement('div'); mask.className = 'fp-mask';
+          mask.innerHTML = '<div class="fp-box"><div class="fp-hd">从户型图生成 <span class="sub">标注一段已知长度，用于换算比例</span><button class="x">×</button></div>' +
+            '<div class="fp-body"><div class="fp-canvas"><div class="wrap" id="fp-wrap" style="display:none"><img id="fp-img" alt=""><svg viewBox="0 0 100 100" preserveAspectRatio="none"><line id="fp-line" x1="0" y1="0" x2="0" y2="0" stroke="#141414" stroke-width="0.6" vector-effect="non-scaling-stroke"/><circle id="fp-p1" r="0.8" fill="#141414"/><circle id="fp-p2" r="0.8" fill="#141414"/></svg></div>' +
+            '<div id="fp-empty" style="font-size:12px;color:#8a8a90">还没有选择图片</div></div>' +
+            '<div class="fp-side">' +
+            '<div class="btn p" id="fp-pick">选择户型图（PNG / JPEG）</div>' +
+            '<div class="step">1）选图后，在图片上依次点击两个点，标出图上一条已知长度的边（例如某段墙）。</div>' +
+            '<div class="kv">像素距离 <b id="fp-px">—</b></div>' +
+            '<div class="kv">实际长度 <input type="number" id="fp-mm" value="3000" step="10"> mm</div>' +
+            '<div class="kv">比例 <b id="fp-ratio">—</b> mm/px</div>' +
+            '<div class="btn p" id="fp-run" disabled>生成户型（矢量化 · 快，约 10 秒）</div>' +
+            '<div class="btn" id="fp-refine" disabled style="margin-top:8px;">精细复核（慢 · 自动定标 + 质量检查，约 60-90 秒）</div>' +
+            '<div class="step">会调用空间工程师的识别服务，返回毫米级墙体 / 门窗 / 房间，可直接用于 2D 与 3D。</div>' +
+            '<div class="res" id="fp-res"></div>' +
+            '</div></div></div>';
+          document.body.appendChild(mask);
+          fp = { mask, p1: null, p2: null, img: null };
+          window.__fpModal = fp;
+          mask.querySelector('.x').addEventListener('click', () => { mask.classList.remove('open'); });
+          mask.addEventListener('click', (e) => { if (e.target === mask) mask.classList.remove('open'); });
+        }
+        fp.mask.classList.add('open');
+        if (!fp.wired) {
+          fp.wired = true;
+          const $ = (sel) => fp.mask.querySelector(sel);
+          $('#fp-pick').addEventListener('click', async () => {
+            const r = (window.aqara && window.aqara.floorplanPick) ? await window.aqara.floorplanPick() : null;
+            if (!r || !r.ok) { if (r && r.reason) showToast(r.reason); return; }
+            fp.path = r.path; fp.natural = [r.width, r.height]; fp.p1 = null; fp.p2 = null;
+            const img = $('#fp-img');
+            img.src = r.preview;
+            $('#fp-empty').style.display = 'none';
+            $('#fp-wrap').style.display = 'inline-block';
+            $('#fp-px').textContent = '—'; $('#fp-ratio').textContent = '—';
+            $('#fp-res').textContent = '';
+            $('#fp-run').disabled = true;
+            $('#fp-refine').disabled = false;
+          });
+          const toPct = (q) => [(q[0] / fp.natural[0]) * 100, (q[1] / fp.natural[1]) * 100];
+          const fpUpdateRatio = () => {
+            const mm = Number($('#fp-mm').value);
+            const line = $('#fp-ratio');
+            if (!fp.px || !(mm > 0)) { if (line) line.textContent = '—'; return; }
+            const r = mm / fp.px;
+            if (line) line.textContent = r.toFixed(4);
+          };
+          $('#fp-mm').addEventListener('input', fpUpdateRatio);
+          $('#fp-wrap').addEventListener('click', (e) => {
+            if (!fp.natural) return;
+            const img = $('#fp-img'); const rect = img.getBoundingClientRect();
+            const nx = (e.clientX - rect.left) / rect.width;
+            const ny = (e.clientY - rect.top) / rect.height;
+            if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+            const p = [nx * fp.natural[0], ny * fp.natural[1]];
+            if (!fp.p1 || (fp.p1 && fp.p2)) { fp.p1 = p; fp.p2 = null; }
+            else fp.p2 = p;
+            const line = $('#fp-line'), c1 = $('#fp-p1'), c2 = $('#fp-p2');
+            c1.setAttribute('cx', toPct(fp.p1)[0]); c1.setAttribute('cy', toPct(fp.p1)[1]);
+            if (fp.p2) {
+              line.setAttribute('x1', toPct(fp.p1)[0]); line.setAttribute('y1', toPct(fp.p1)[1]);
+              line.setAttribute('x2', toPct(fp.p2)[0]); line.setAttribute('y2', toPct(fp.p2)[1]);
+              c2.setAttribute('cx', toPct(fp.p2)[0]); c2.setAttribute('cy', toPct(fp.p2)[1]);
+              fp.px = Math.hypot(fp.p2[0] - fp.p1[0], fp.p2[1] - fp.p1[1]);
+              $('#fp-px').textContent = Math.round(fp.px) + ' px';
+              fpUpdateRatio();
+              $('#fp-run').disabled = false;
+            } else {
+              line.setAttribute('x1', toPct(fp.p1)[0]); line.setAttribute('y1', toPct(fp.p1)[1]);
+              line.setAttribute('x2', toPct(fp.p1)[0]); line.setAttribute('y2', toPct(fp.p1)[1]);
+              $('#fp-px').textContent = '再点第二个点';
+            }
+          });
+          // 精细复核（新接口，异步任务式，自动定标 + 质量复核）
+          $('#fp-refine').addEventListener('click', async () => {
+            if (!fp.path) { showToast('请先选择户型图'); return; }
+            const btn = $('#fp-refine');
+            btn.disabled = true; btn.textContent = '精细复核中…（约 60-90 秒，请勿关闭）';
+            $('#fp-res').textContent = '已提交到精细复核服务，正在识别…';
+            const r = (window.aqara && window.aqara.floorplanRefine) ? await window.aqara.floorplanRefine({ path: fp.path, spaceId: fp.targetSpaceId || '' }) : null;
+            btn.disabled = false; btn.textContent = '精细复核（慢 · 自动定标 + 质量检查，约 60-90 秒）';
+            if (!r || !r.ok) { $('#fp-res').textContent = '失败：' + ((r && r.reason) || '未知'); showToast('精细复核失败'); return; }
+            const sm = r.summary || {};
+            const issues = r.issues || [];
+            $('#fp-res').textContent = '✓ 精细复核完成（引擎 g2m，' + (r.elapsed ? Math.round(r.elapsed) + 's' : '?s') + '）\n房间 ' + (sm.rooms || 0) + ' · 墙 ' + (sm.walls || 0) + ' · 门 ' + (sm.doors || 0) + ' · 窗 ' + (sm.windows || 0) + '\n交付状态：' + r.delivery + (issues.length ? ('\n复核提示 ' + issues.length + ' 条：' + issues.slice(0, 3).map((x) => x.kind).join('、')) : '\n无复核提示');
+            showToast('✓ 精细复核完成，模型已更新');
+            const st = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+            if (st && st.ok) { buildPlan2D(st.model); fpApplyModel(st.model); }
+            try { refreshPlanWarn(); } catch (_) {}
+          });
+          $('#fp-run').addEventListener('click', async () => {
+            const mm = Number($('#fp-mm').value);
+            if (!fp.path || !fp.px || !(mm > 0)) { showToast('请先选图并标定一段长度'); return; }
+            const ratio = mm / fp.px;
+            const btn = $('#fp-run'); btn.disabled = true; btn.textContent = '识别中…（约 10–60 秒）';
+            $('#fp-res').textContent = '正在调用矢量化服务…';
+            const r = (window.aqara && window.aqara.floorplanVectorize) ? await window.aqara.floorplanVectorize({ path: fp.path, ratio, spaceId: fp.targetSpaceId || '' }) : null;
+            btn.disabled = false; btn.textContent = '生成户型（矢量化）';
+            if (!r || !r.ok) { $('#fp-res').textContent = '失败：' + ((r && r.reason) || '未知'); showToast('生成失败：' + ((r && r.reason) || '未知')); return; }
+            const s2 = r.summary || {};
+            $('#fp-res').textContent = '✓ 完成\n房间 ' + (s2.rooms || 0) + ' · 墙 ' + (s2.walls || 0) + ' · 门 ' + (s2.doors || 0) + ' · 窗 ' + (s2.windows || 0) + '\n比例 ' + (s2.mmPerPixel || ratio).toFixed(3) + ' mm/px → ' + r.file;
+            showToast('✓ 户型已生成：房间 ' + (s2.rooms || 0) + ' / 墙 ' + (s2.walls || 0));
+            const st = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+            if (st && st.ok) { buildPlan2D(st.model); fpApplyModel(st.model); }
+            try { refreshPlanWarn(); } catch (_) {}
+          });
+        }
+      };
+      const fpsetRatio = (r) => { fp.ratio = r; };
+      const fpApplyModel = (model) => {
+        if (!model) return;
+        const lv = (model.levels || [])[0] || {};
+        const rooms = lv.rooms || [];
+        const all = [].concat(rooms, lv.zones || []);
+        if (!all.length) return;
+        const xs = [], ys = [];
+        all.forEach((r) => (r.boundary || []).forEach((p) => { xs.push(p[0]); ys.push(p[1]); }));
+        if (!xs.length) return;
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+        glbTarget.set(cx * 0.001, 0.9, -cy * 0.001);
+        glbFit = Math.max(4, span * 1.2 * 0.001);
+        radius = glbFit; theta = 0.12; phi = 0.8;
+        applyCam();
+      };
+      if (bfp) bfp.addEventListener('click', openFloorplan);
+
+      const b2d = panel.querySelector('#btnPlan2D');
+      const box2d = panel.querySelector('#plan2d');
+      const toggle2D = async (show) => {
+        if (!box2d) return;
+        if (show && !planDevEls.size) {
+          const r = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+          if (!r || !r.ok || !r.model) { showToast((r && r.reason) || '请先上传/生成户型模型'); return; }
+          buildPlan2D(r.model);
+          if (!planDevEls.size) { showToast('模型中没有房间多边形，无法绘制 2D'); return; }
+        }
+        box2d.classList.toggle('on', !!show);
+        document.body.classList.toggle('show-plan2d', !!show);
+        showToast(show ? '已切换 2D 户型图' : '已回到 3D');
+      };
+      if (b2d) b2d.addEventListener('click', () => toggle2D(!(box2d && box2d.classList.contains('on'))));
+      window.addEventListener('aqara-show-2d', () => toggle2D(true));
+      const b2dClose = panel.querySelector('#plan2d-close');
+      if (b2dClose) b2dClose.addEventListener('click', () => toggle2D(false));
+      const b2dFit = panel.querySelector('#plan2d-fit');
+      if (b2dFit) b2dFit.addEventListener('click', () => { if (planModel) buildPlan2D(planModel); });
+      const svg2d = panel.querySelector('#plan2d-svg');
+      if (svg2d) svg2d.addEventListener('click', (e) => {
+        const t = e.target;
+        if (!t || !t.classList || !t.classList.contains('dev')) return;
+        const st = t.dataset.status === 'on' ? '开' : t.dataset.status === 'off' ? '关' : '未知';
+        showToast(String(t.dataset.name || t.dataset.key) + ' · ' + st + '（2D 仅展示，控制在 3D 里点设备）');
+      });
+      const bonto = panel.querySelector('#btnOnto');
+      if (bonto) bonto.addEventListener('click', async () => {
+        const r = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+        if (!r || !r.ok) { showToast((r && r.reason) || '尚未上传图谱/模型'); return; }
+        buildOntologyScene(r.model, r.graph);
+      });
       const phEl = panel.querySelector('#p-h');
       if (phEl) phEl.addEventListener('input', () => {
         wallH = parseFloat(phEl.value);
@@ -1614,9 +2404,26 @@
     }
 
     refs = { renderer, scene };
+    // 娃娃屋剖切：自动隐藏挡在相机与房间之间那侧的墙体
+    function updateWallCut() {
+      if (!wallGroups.length) return;
+      const key = camera.position.x.toFixed(1) + ',' + camera.position.z.toFixed(1);
+      if (key === lastCutKey) return;
+      lastCutKey = key;
+      const cx = camera.position.x, cz = camera.position.z;
+      const dCam = Math.hypot(cx, cz);
+      const tmp = new THREE.Vector3();
+      wallGroups.forEach((g) => {
+        const b = new THREE.Box3().setFromObject(g);
+        b.getCenter(tmp);
+        const d = Math.hypot(tmp.x - cx, tmp.z - cz);
+        g.visible = d > dCam * 0.92;
+      });
+    }
     function loop() {
       animId = requestAnimationFrame(loop);
-      if (mode === '3d' && !drag) { theta += 0.0012; applyCam(); }
+      if (mode === '3d' && !drag && !usingGlb) { theta += 0.0012; applyCam(); }
+      if (usingGlb) updateWallCut();
       renderer.render(scene, camera);
     }
     loop();
@@ -1706,6 +2513,11 @@
           { o, baseY: o.rotation.y, closed: r.closed || 0, open: r.open || 0 });
       });
 
+      const matsForChs = (chs) => {
+        const out = []; const seen = new Set();
+        (chs || []).forEach((ch) => (matByCh[ch] || []).forEach((rec) => rec.mats.forEach((m) => { if (!seen.has(m)) { seen.add(m); out.push({ m, rec }); } })));
+        return out;
+      };
       const ctrls = [];
       (man.controls || []).forEach((c) => {
         const chs = c.channels || [];
@@ -1717,7 +2529,7 @@
           else if (rotByCh[chs[0]]) { const rs = rotByCh[chs[0]]; apply = (on) => rs.forEach((r) => { r.o.rotation.y = r.baseY + (on ? r.open : r.closed); }); }
         }
         if (!apply) return;
-        ctrls.push({ id: c.id, name: c.name, kind: c.kind, channels: chs, on: false, apply });
+        ctrls.push({ id: c.id, name: c.name, kind: c.kind, channels: chs, on: false, apply, m: c.kind === 'light' ? matsForChs(chs) : [], cur: c.kind === 'curtain' ? (curtainByCh[chs[0]] || []) : [] });
       });
       ctrls.forEach((ct) => { try { ct.apply(ct.on); } catch (_) {} });
 
@@ -1731,9 +2543,11 @@
           list.forEach((ct) => {
             const row = document.createElement('div');
             row.className = 'ctl' + (ct.on ? ' on' : '');
+            row.dataset.cid = ct.id;
             row.innerHTML = '<span class="cn"></span><span class="sw"></span>';
             row.querySelector('.cn').textContent = ct.name; // 防注入
             row.addEventListener('click', () => {
+              if (ct.onRealToggle) { ct.onRealToggle(); return; }
               ct.on = !ct.on;
               try { ct.apply(ct.on); } catch (_) {}
               row.classList.toggle('on', ct.on);
@@ -1746,10 +2560,163 @@
       if (cnt) cnt.textContent = ctrls.length + ' 路';
       glbControls = ctrls;
       console.log('[3D] 设备控制已就绪：', ctrls.length, '路（灯光/窗帘/开关）');
+      try { initRealTwin(ctrls, body); } catch (e) { console.warn('[twin] 真机联动初始化失败', e && e.message); }
     }
+
+    // ---------- 真机联动：读取 Studio 实时状态 + 直接控制 ----------
+    const tempColor = (mired) => {
+      const t = Math.max(0, Math.min(1, ((Number(mired) || 300) - 83) / (555 - 83)));
+      return new THREE.Color().setRGB(0.84 + 0.16 * t, 0.9 - 0.12 * t, 1 - 0.45 * t);
+    };
+    function applyCurtainVisual(ct, pos) {
+      const p = Math.max(0, Math.min(100, Number(pos) || 0)) / 100;
+      (ct.cur || []).forEach((r) => { r.o.position.x = r.base.x + r.side * r.half * 0.92 * p; });
+      ct.pos = Number(pos) || 0;
+    }
+    function applyLightVisual(ct, on, level, mired) {
+      ct.on = !!on;
+      if (ct.kind === 'light') {
+        (ct.m || []).forEach(({ m, rec }) => {
+          if (!on) { m.emissiveIntensity = 0; return; }
+          const col = tempColor(mired);
+          m.emissive = m.emissive || new THREE.Color();
+          m.emissive.copy(col);
+          const k = Math.max(0.12, Math.min(1, (Number(level) || 100) / 100));
+          m.emissiveIntensity = (rec.strength == null ? 1 : rec.strength) * k;
+        });
+      } else {
+        try { ct.apply(!!on); } catch (_) {}
+      }
+    }
+
+    async function initRealTwin(ctrls, body) {
+      if (!window.aqara || !window.aqara.twinBind || !body) return;
+      const r = await window.aqara.twinBind();
+      if (!r || !r.ok) { console.warn('[twin] 绑定失败', r && r.reason); return; }
+      const bound = r.items.filter((x) => x.deviceId);
+      const ctlById = new Map(ctrls.map((c) => [c.id, c]));
+      const box = document.createElement('div');
+      box.id = 'real-twin';
+      box.innerHTML = '<div class="dgrp">真机 · 9F 实验室 · ' + bound.length + '/' + r.total + '</div>' +
+        (bound.length ? bound.map((it) => {
+          const lv = it.levelRange || [1, 100]; const ct = it.ctRange || [83, 555];
+          const isCur = it.kind === 'curtain';
+          return '<div class="rrow" data-id="' + it.deviceId + '" data-cid="' + it.controlId + '" data-kind="' + it.kind + '">' +
+            '<div class="rtop"><span class="dot"></span><span class="rn" title="' + (it.deviceName || '') + '">' + (it.name || '') + '</span>' + (isCur ? '' : '<span class="sw"></span>') + '</div>' +
+            (isCur
+              ? '<div class="rline"><span>开合</span><input type="range" data-k="pos" min="0" max="100" step="1" value="0"><b data-v="pos">—</b></div>'
+              : '<div class="rline"><span>亮度</span><input type="range" data-k="level" min="' + lv[0] + '" max="' + lv[1] + '" step="1" value="100"' + (it.caps && it.caps.level ? '' : ' disabled') + '><b data-v="level">—</b></div>' +
+                '<div class="rline"><span>色温</span><input type="range" data-k="ct" min="' + ct[0] + '" max="' + ct[1] + '" step="1" value="300"' + (it.caps && it.caps.ct ? '' : ' disabled') + '><b data-v="ct">—</b></div>') +
+            '</div>';
+        }).join('') : '<div class="dhint">没有可联动的真实设备</div>') +
+        (r.unresolved && r.unresolved.length ? '<div class="dhint">未绑定：' + r.unresolved.map((u) => u.name).join('、') + '</div>' : '');
+      body.insertBefore(box, body.firstChild);
+
+      const rows = [...box.querySelectorAll('.rrow')];
+      // 已由真机接管的灯光，隐藏本地「灯光」列表里的同名行，避免重复
+      const boundIds = new Set(rows.map((x) => x.getAttribute('data-cid')));
+      body.querySelectorAll('.ctl[data-cid]').forEach((el) => { if (boundIds.has(el.getAttribute('data-cid'))) el.remove(); });
+      [...body.querySelectorAll('.dgrp')].forEach((g) => {
+        let n = g.nextElementSibling, count = 0;
+        while (n && !n.classList.contains('dgrp')) { if (n.classList.contains('ctl')) count++; n = n.nextElementSibling; }
+        if (!/灯光/.test(g.textContent)) return;
+        if (!count) { g.remove(); return; }
+        g.textContent = '灯光（本地视觉）· LIGHTS · ' + count;
+      });
+      const states = new Map();
+      const fmtK = (mired) => (mired ? Math.round(1e6 / Number(mired)) + 'K' : '—');
+
+      const paint = (row, st) => {
+        if (!st) return;
+        const ct = ctlById.get(row.getAttribute('data-cid'));
+        const isCur = row.getAttribute('data-kind') === 'curtain';
+        if (isCur) {
+          const posEl = row.querySelector('[data-k="pos"]');
+          const pos = st.pos != null ? Math.round(st.pos) : 0;
+          if (document.activeElement !== posEl) posEl.value = pos;
+          row.querySelector('[data-v="pos"]').textContent = st.pos != null ? pos + '%' : '—';
+          row.classList.toggle('on', pos > 0);
+          if (ct) applyCurtainVisual(ct, pos);
+        } else {
+          const on = !!st.on;
+          row.classList.toggle('on', on);
+          if (ct) applyLightVisual(ct, on, st.level, st.ct);
+          const lvEl = row.querySelector('[data-k="level"]');
+          const ctEl = row.querySelector('[data-k="ct"]');
+          if (st.level != null && document.activeElement !== lvEl) lvEl.value = Math.round(st.level);
+          if (st.ct != null && document.activeElement !== ctEl) ctEl.value = Math.round(st.ct);
+          row.querySelector('[data-v="level"]').textContent = st.level != null ? Math.round(st.level) + '%' : '—';
+          row.querySelector('[data-v="ct"]').textContent = fmtK(st.ct);
+        }
+        const offline = st.reachable === false;
+        row.classList.toggle('offline', offline);
+        row.title = offline ? '设备离线（Studio 未上报状态）' : '';
+        row.querySelector('.dot').style.opacity = offline ? 0.25 : 1;
+      };
+
+      const refresh = async () => {
+        try {
+          const ids = rows.map((x) => x.getAttribute('data-id'));
+          if (!ids.length) return;
+          const s2 = await window.aqara.twinState(ids);
+          if (!s2 || !s2.ok) { console.warn('[twin] 状态拉取失败', s2 && s2.reason); return; }
+          rows.forEach((row) => { const st = s2.states[row.getAttribute('data-id')]; if (st) { states.set(row.getAttribute('data-id'), st); paint(row, st); } });
+          window.__twinLastRefresh = Date.now();
+        } catch (e) { console.error('[twin] refresh 失败', e && e.message); }
+      };
+
+      const set = async (row, trait, value) => {
+        const deviceId = row.getAttribute('data-id');
+        const rr = await window.aqara.twinSet({ deviceId, trait, value, confirm: true });
+        if (rr && rr.ok) { showToast('已下发：' + (trait === 'on' ? (value ? '打开' : '关闭') : trait === 'level' ? ('亮度 ' + Math.round(value) + '%') : trait === 'pos' ? ('开合 ' + Math.round(value) + '%') : ('色温 ' + fmtK(value)))); }
+        else showToast('控制失败：' + ((rr && rr.reason) || '未知'));
+        setTimeout(refresh, 350);
+        setTimeout(refresh, 1600);
+      };
+
+      rows.forEach((row) => {
+        const sw = row.querySelector('.sw');
+        if (sw) sw.addEventListener('click', (e) => { e.stopPropagation(); const cur = row.classList.contains('on'); set(row, 'on', !cur); });
+        const posEl = row.querySelector('[data-k="pos"]');
+        if (posEl) posEl.addEventListener('change', () => set(row, 'pos', Number(posEl.value)));
+        const lvEl = row.querySelector('[data-k="level"]');
+        if (lvEl) lvEl.addEventListener('change', () => set(row, 'level', Number(lvEl.value)));
+        const ctEl = row.querySelector('[data-k="ct"]');
+        if (ctEl) ctEl.addEventListener('change', () => set(row, 'ct', Number(ctEl.value)));
+        const cid = row.getAttribute('data-cid');
+        const ct = ctlById.get(cid);
+        if (ct) {
+          ct.realRow = row;
+          ct.realSet = set;
+        }
+      });
+      // 3D 里点灯 → 直接控真机（若已绑定）
+      ctrls.forEach((ct) => {
+        const row = rows.find((x) => x.getAttribute('data-cid') === ct.id);
+        if (!row) return;
+        ct.onRealToggle = () => set(row, 'on', !ct.on);
+      });
+
+      await refresh();
+      clearInterval(window.__twinPoll);
+      window.__twinPoll = setInterval(refresh, 8000);
+    }
+
+    // 项目带图谱/模型时，默认按图谱反渲染 3D（示例项目2 / 9F 实验室）
+    setTimeout(async () => {
+      try {
+        if (!(state && state.ontology && (state.ontology.model || state.ontology.graph))) return;
+        const r = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+        if (r && r.ok) { buildOntologyScene(r.model, r.graph); console.log('[3D] 已按图谱反渲染（项目自带 ontology）'); }
+      } catch (_) {}
+    }, 1600);
 
     // 加载资料库生成的 GLB（Blender 产出）到数字孪生
     let modelRoots = [];
+    let ontoDeviceMeshes = [];
+    let planDevEls = new Map();
+    let planModel = null;
+    let ontoRooms = [];
     async function loadGeneratedModel(name) {
       const buf = (window.aqara && window.aqara.loadGenerated) ? await window.aqara.loadGenerated(name) : null;
       if (!buf) { showToast('读取模型失败：' + name); return; }
@@ -1774,6 +2741,407 @@
         showToast('✓ 已加载模型 ' + name);
       }, () => showToast('模型解析失败'));
     }
+    // 由图谱/模型构建 3D：model 出几何（mm→m），graph 出语义（房间名/设备归属）
+    let lastOnto = null;
+    // ---------- 2D 户型图（模型房间多边形 + 设备点位）----------
+    const planStatusOf = (key, name) => {
+      const d = ((state && state.devices) || []).find((x) => x.deviceId === key || x.name === name);
+      const v = d ? String(d.status || '').toUpperCase() : '';
+      return v === 'ON' ? 'on' : (v === 'OFF' ? 'off' : 'na');
+    };
+    const PLAN_COLOR = { on: '#111111', off: '#b9b9b3', na: '#7c8288' };
+    function paintPlanDevice(el, preview) {
+      if (!el) return;
+      if (preview) { el.setAttribute('fill', '#2a2a2a'); el.setAttribute('stroke', '#ffb84d'); el.setAttribute('stroke-width', '200'); }
+      else { el.setAttribute('fill', PLAN_COLOR[el.dataset.status || 'na']); el.setAttribute('stroke', '#ffffff'); el.setAttribute('stroke-width', '90'); }
+    }
+    function refreshPlanColors() {
+      if (!planDevEls.size) return;
+      planDevEls.forEach((el, key) => {
+        const name = el.getAttribute('data-name') || '';
+        el.dataset.status = planStatusOf(key, name);
+        paintPlanDevice(el, false);
+      });
+    }
+    window.__buildPlan2D = (m) => { try { buildPlan2D(m); } catch (_) {} };
+    function buildPlan2D(model) {
+      planModel = model || planModel;
+      const svg = panel && panel.querySelector('#plan2d-svg');
+      const info = panel && panel.querySelector('#plan2d-info');
+      if (!svg || !planModel) return;
+      planDevEls = new Map();
+      const levels = planModel.levels || [];
+      const pts = [];
+      const push = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) pts.push([x, y]); };
+      const boundaryPts = (b) => (b || []).forEach((pt) => Array.isArray(pt) ? push(pt[0], pt[1]) : push(pt.x, pt.y));
+      levels.forEach((lv) => {
+        (lv.floors || []).forEach((f) => boundaryPts(f.boundary));
+        (lv.rooms || []).forEach((r) => boundaryPts(r.boundary));
+        (lv.zones || []).forEach((z) => boundaryPts(z.boundary));
+        (lv.devices || []).forEach((d) => { if (d.point) push(d.point.x, d.point.y); });
+        (lv.walls || []).forEach((w) => { if (w.startPoint) push(w.startPoint.x, w.startPoint.y); if (w.endPoint) push(w.endPoint.x, w.endPoint.y); });
+      });
+      if (!pts.length) { svg.innerHTML = ''; if (info) info.textContent = '模型中没有可绘制的几何'; return; }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      pts.forEach((p) => { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); });
+      const pad = Math.max(400, (maxX - minX) * 0.04);
+      const Y = (y) => (maxY + minY) - y;   // 画布 Y 向下，户型 Y 向上 → 翻转
+      const VB = [minX - pad, minY - pad, (maxX - minX) + pad * 2, (maxY - minY) + pad * 2].map((n) => Math.round(n));
+      svg.setAttribute('viewBox', VB.join(' '));
+      const poly = (b, attrs) => (b || []).length >= 3
+        ? '<polygon points="' + b.map((pt) => { const x = Array.isArray(pt) ? pt[0] : pt.x, y = Array.isArray(pt) ? pt[1] : pt.y; return x + ',' + Y(y); }).join(' ') + '" ' + attrs + '/>'
+        : '';
+      let out = '';
+      levels.forEach((lv) => {
+        (lv.floors || []).forEach((f) => { out += poly(f.boundary, 'fill="#f1f1ee" stroke="#e2e2dd" stroke-width="30"'); });
+        (lv.rooms || []).forEach((r) => { out += poly(r.boundary, 'fill="#ffffff" stroke="#14140f" stroke-width="70" stroke-linejoin="round"'); });
+        (lv.zones || []).forEach((z) => { out += poly(z.boundary, 'fill="none" stroke="#9a9a92" stroke-width="40" stroke-dasharray="320 220"'); });
+        (lv.walls || []).forEach((w) => {
+          if (!w.startPoint || !w.endPoint) return;
+          out += '<line x1="' + w.startPoint.x + '" y1="' + Y(w.startPoint.y) + '" x2="' + w.endPoint.x + '" y2="' + Y(w.endPoint.y) + '" stroke="#14140f" stroke-width="' + Math.max(60, w.thickness || 100) + '" stroke-linecap="square"/>';
+        });
+        (lv.doors || []).forEach((d) => {
+          if (!d.point) return;
+          out += '<circle cx="' + d.point.x + '" cy="' + Y(d.point.y) + '" r="' + ((d.width || 900) / 2) + '" fill="#fafaf8" stroke="#a8a8a0" stroke-width="24" stroke-dasharray="120 90"/>';
+        });
+      });
+      levels.forEach((lv) => {
+        (lv.devices || []).forEach((d) => {
+          if (!d.point) return;
+          const key = d.deviceId || String(d.resourceId || '').replace('studio:', '');
+          const st = planStatusOf(key, d.name);
+          out += '<circle class="dev" data-key="' + (key || '') + '" data-name="' + String(d.name || '').replace(/"/g, '') + '" data-status="' + st + '" cx="' + d.point.x + '" cy="' + Y(d.point.y) + '" r="170" fill="' + PLAN_COLOR[st] + '" stroke="#ffffff" stroke-width="90"><title>' + (d.name || key) + ' · ' + (st === 'on' ? '开' : st === 'off' ? '关' : '未知') + '</title></circle>';
+        });
+      });
+      levels.forEach((lv) => {
+        const labels = [].concat(lv.rooms || [], lv.zones || []);
+        labels.forEach((r) => {
+          const b = r.boundary || [];
+          if (b.length < 3) return;
+          const cx = b.reduce((a, p) => a + (Array.isArray(p) ? p[0] : p.x), 0) / b.length;
+          const cy = b.reduce((a, p) => a + (Array.isArray(p) ? p[1] : p.y), 0) / b.length;
+          const sz = (lv.zones || []).includes(r) ? 240 : 320;
+          out += '<text x="' + cx + '" y="' + Y(cy) + '" font-size="' + sz + '" fill="#3f3f39" stroke="#fdfdfb" stroke-width="110" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" dominant-baseline="middle" font-family="-apple-system,PingFang SC,sans-serif" pointer-events="none">' + (r.name || '') + '</text>';
+        });
+      });
+      svg.innerHTML = out;
+      svg.querySelectorAll('circle.dev').forEach((el) => { planDevEls.set(el.getAttribute('data-key'), el); });
+      if (info) {
+        const lv0 = levels[0] || {};
+        info.textContent = '房间 ' + ((lv0.rooms || []).length) + ' · 区域 ' + ((lv0.zones || []).length) + ' · 设备 ' + ((lv0.devices || []).length) + ' · 点位来自模型';
+      }
+    }
+
+    function buildOntologyScene(model, graph) {
+      lastOnto = { model, graph };
+      if (model) { try { buildPlan2D(model); } catch (_) {} }
+      const M = 0.001;
+      const roomOfDevice = new Map();
+      if (graph && Array.isArray(graph.nodes)) {
+        const byId = new Map();
+        const devKeyById = new Map();
+        graph.nodes.forEach((n) => { const p = n.properties || {}; byId.set(n.id, n); if (n.nodeType === 'Device') devKeyById.set(n.id, p.deviceId || p.name); });
+        (graph.edges || []).forEach((e) => {
+          if (e.edgeType !== 'belongsTo') return;
+          const key = devKeyById.get(e.source);
+          const t = byId.get(e.target);
+          if (key && t) roomOfDevice.set(key, (t.properties || {}).name || '');
+        });
+      }
+      const group = new THREE.Group();
+      group.name = 'ontology';
+      let nF = 0, nW = 0, nD = 0, nDr = 0, nWin = 0, nLb = 0;
+      ontoDeviceMeshes = [];
+      ontoRooms = [];
+      const statusOf = (key) => {
+        const d = ((state && state.devices) || []).find((x) => x.deviceId === key || x.name === key);
+        const st = d ? String(d.status || '').toUpperCase() : '';
+        return st === 'ON' ? 'ON' : (st === 'OFF' ? 'OFF' : '');
+      };
+      const devMaterial = (key) => {
+        const st = statusOf(key);
+        const color = st === 'ON' ? 0x111111 : (st === 'OFF' ? 0xa8adb3 : 0x6b7280);
+        return new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: st === 'ON' ? 0x000000 : 0x000000 });
+      };
+      const makeLabel = (text, x, y, z, scale) => {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 64;
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = 'rgba(255,255,255,0.86)';
+        ctx.fillRect(0, 0, 256, 64);
+        ctx.fillStyle = '#141414';
+        ctx.font = 'bold 30px -apple-system, "PingFang SC", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(text || '').slice(0, 8), 128, 34);
+        const tex = new THREE.CanvasTexture(cv);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+        const sc = scale || 1;
+        sp.scale.set(2.2 * sc, 0.55 * sc, 1);
+        sp.position.set(x, y, z);
+        group.add(sp); nLb++;
+      };
+      const addFloor = (boundary, elevMm, color) => {
+        if (!Array.isArray(boundary) || boundary.length < 3) return;
+        const shape = new THREE.Shape(boundary.map((pt) => new THREE.Vector2(pt[0] * M, pt[1] * M)));
+        const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.y = (elevMm || 0) * M;
+        mesh.receiveShadow = true;
+        group.add(mesh); nF++;
+      };
+      const addWalls = (walls) => {
+        (walls || []).forEach((w) => {
+          const a = w.startPoint, b = w.endPoint; if (!a || !b) return;
+          const dx = (b.x - a.x) * M, dy = (b.y - a.y) * M;
+          const len = Math.hypot(dx, dy); if (len < 0.02) return;
+          const th = (w.thickness || 100) * M, hh = (w.height || 2800) * M;
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, hh, th), new THREE.MeshStandardMaterial({ color: 0xcfcfca, roughness: 0.95 }));
+          mesh.position.set(((a.x + b.x) / 2) * M, hh / 2, -((a.y + b.y) / 2) * M);
+          mesh.rotation.y = Math.atan2(dy, dx);
+          mesh.castShadow = true; mesh.receiveShadow = true;
+          group.add(mesh); nW++;
+        });
+      };
+      const addDoors = (doors) => {
+        (doors || []).forEach((d) => {
+          const p = d.point; if (!p) return;
+          const w = (d.width || 900) * M, h = (d.height || 2100) * M;
+          const f = d.facingOrientation || { x: 0, y: -1 };
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), new THREE.MeshStandardMaterial({ color: 0x8b8f94, roughness: 0.8 }));
+          mesh.position.set(p.x * M, h / 2, -p.y * M);
+          mesh.rotation.y = Math.atan2(f.y, f.x);
+          group.add(mesh); nDr++;
+        });
+      };
+      const addWindows = (wins) => {
+        (wins || []).forEach((w) => {
+          const p = w.point; if (!p) return;
+          const wd = (w.width || 1200) * M, h = (w.height || 1500) * M, sill = (w.sillHeight || 900) * M;
+          const f = w.facingOrientation || { x: 0, y: -1 };
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(wd, h, 0.03), new THREE.MeshStandardMaterial({ color: 0xbcd3e2, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.45 }));
+          mesh.position.set(p.x * M, sill + h / 2, -p.y * M);
+          mesh.rotation.y = Math.atan2(f.y, f.x);
+          group.add(mesh); nWin++;
+        });
+      };
+      const addDevices = (devs) => {
+        (devs || []).forEach((d) => {
+          const p = d.point; if (!p) return;
+          const key = d.deviceId || String(d.resourceId || '').replace('studio:', '');
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), devMaterial(key));
+          mesh.position.set(p.x * M, (p.z != null ? p.z : 1200) * M, -p.y * M);
+          mesh.userData = { deviceId: key, name: d.name || '', room: roomOfDevice.get(key) || '', ontologyNode: true };
+          mesh.name = 'dev:' + (key || d.id);
+          group.add(mesh); ontoDeviceMeshes.push(mesh); nD++;
+        });
+      };
+      (model && Array.isArray(model.levels) ? model.levels : []).forEach((lv) => {
+        const base = lv.elevation || 0;
+        (lv.floors || []).forEach((f) => addFloor(f.boundary, (f.elevation != null ? f.elevation : base), 0xf1f2f0));
+        (lv.rooms || []).forEach((r) => addFloor(r.boundary, base + 1, 0xe7eeea));
+        (lv.zones || []).forEach((z) => addFloor(z.boundary, base + 2, 0xf5f6f4));
+        addWalls(lv.walls);
+        addDoors(lv.doors);
+        addWindows(lv.windows);
+        addDevices(lv.devices);
+        (lv.rooms || []).forEach((r) => {
+          const np = r.namePoint || (r.boundary && r.boundary.length ? { x: r.boundary.reduce((s, p) => s + p[0], 0) / r.boundary.length, y: r.boundary.reduce((s, p) => s + p[1], 0) / r.boundary.length } : null);
+          if (np) { makeLabel(r.name, np.x * M, 1.6, -np.y * M, 1.1); ontoRooms.push(r.name); }
+        });
+        (lv.zones || []).forEach((z) => {
+          const np = z.namePoint || (z.boundary && z.boundary.length ? { x: z.boundary.reduce((s2, p2) => s2 + p2[0], 0) / z.boundary.length, y: z.boundary.reduce((s2, p2) => s2 + p2[1], 0) / z.boundary.length } : null);
+          if (np) { makeLabel(z.name, np.x * M, 1.15, -np.y * M, 0.78); ontoRooms.push(z.name); }
+        });
+      });
+      if (!group.children.length) { showToast('图谱/模型里没有可渲染的几何'); return; }
+      modelRoots.forEach((r) => { r.visible = false; });
+      scene.add(group); modelRoots.push(group);
+      usingGlb = true;
+      const bb = new THREE.Box3().setFromObject(group);
+      const c = bb.getCenter(new THREE.Vector3()); const size = bb.getSize(new THREE.Vector3());
+      glbTarget.set(c.x, c.y, c.z);
+      glbFit = Math.max(3, Math.hypot(size.x, size.z) * 1.05);
+      radius = glbFit; theta = 0.12; phi = 0.8;
+      applyCam();
+      window.__ontoBuilds = (window.__ontoBuilds || 0) + 1;
+      window.__ontoStats = { floors: nF, walls: nW, doors: nDr, windows: nWin, devices: nD, labels: nLb, builds: window.__ontoBuilds };
+      console.log('[3D] 图谱场景：地板', nF, '墙', nW, '门', nDr, '窗', nWin, '设备', nD, '标签', nLb);
+      const lv0 = (model && (model.levels || [])[0]) || {};
+      showToast('✓ 已按图谱/模型构建 3D（房间 ' + ((lv0.rooms || []).length) + ' / 设备 ' + ((lv0.devices || []).length) + '）');
+    }
+
+    // 状态变化 → 只刷新设备颜色（不重建场景）
+    function refreshOntoColors() {
+      if (!ontoDeviceMeshes.length) return;
+      ontoDeviceMeshes.forEach((m) => {
+        const d = ((state && state.devices) || []).find((x) => x.deviceId === m.userData.deviceId || x.name === m.userData.name);
+        const v = d ? String(d.status || '').toUpperCase() : '';
+        const st = (v === 'ON') ? 'ON' : (v === 'OFF' ? 'OFF' : '');
+        const color = st === 'ON' ? 0x111111 : (st === 'OFF' ? 0xa8adb3 : 0x6b7280);
+        if (m.material && m.material.color) m.material.color.setHex(color);
+        m.userData.status = st;
+      });
+    }
+    window.__twinOnState = () => { try { refreshOntoColors(); refreshPlanColors(); } catch (_) {} };
+
+    // 场景预览：把动作临时作用到 3D 设备（不影响真实设备）
+    function applyScenePreview(d) {
+      if (!ontoDeviceMeshes.length && !planDevEls.size) { showToast('请先在「图谱」里构建 3D，再预览场景'); return; }
+      const map = new Map();
+      (d && d.actions || []).forEach((a) => { if (a && a.deviceId) map.set(a.deviceId, a.value); });
+      planDevEls.forEach((el, key) => paintPlanDevice(el, map.has(key) && map.get(key) !== false && String(map.get(key)) !== 'false'));
+      ontoDeviceMeshes.forEach((m) => {
+        if (!m.material) return;
+        const v = map.get(m.userData.deviceId);
+        const on = map.has(m.userData.deviceId) && v !== false && String(v) !== 'false';
+        if (on) { m.material.color.setHex(0x2a2a2a); m.material.emissive.setHex(0xffe6a8); m.material.emissiveIntensity = 0.95; }
+        else { m.material.emissive.setHex(0x000000); m.material.emissiveIntensity = 0; m.material.color.setHex(0x474c52); }
+      });
+      showToast('▶ 预览「' + ((d && d.name) || '场景') + '」（' + (panel.querySelector('#plan2d.on') ? '2D' : '3D') + ' · 仅预览，不控制真实设备）');
+    }
+    if (window.aqara && window.aqara.onPreviewScene) window.aqara.onPreviewScene(applyScenePreview);
+    if (window.aqara && window.aqara.onPreviewSceneOff) window.aqara.onPreviewSceneOff(() => { refreshOntoColors(); refreshPlanColors(); showToast('已退出预览'); });
+
+    // 3D 交互：点击设备＝（确认后）直接控制；悬停高亮 + 提示
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const tip = document.createElement('div');
+    tip.style.cssText = 'position:absolute;z-index:9;pointer-events:none;display:none;background:#111;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap;';
+    panel.appendChild(tip);
+    let hovered = null;
+    const setNdc = (e) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    };
+    const hitDevice = (e) => {
+      if (!ontoDeviceMeshes.length) return null;
+      setNdc(e); raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(ontoDeviceMeshes, false);
+      return hits.length ? hits[0].object : null;
+    };
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const m = hitDevice(e);
+      if (hovered && hovered !== m) { hovered.scale.set(1, 1, 1); hovered = null; }
+      if (m) {
+        if (!hovered) { hovered = m; m.scale.set(1.6, 1.6, 1.6); }
+        const ud = m.userData || {};
+        tip.textContent = (ud.name || '设备') + (ud.room ? (' · ' + ud.room) : '') + (ud.status ? (' · ' + ud.status) : '');
+        tip.style.display = 'block';
+        const r2 = panel.getBoundingClientRect();
+        tip.style.left = (e.clientX - r2.left + 12) + 'px';
+        tip.style.top = (e.clientY - r2.top + 12) + 'px';
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        tip.style.display = 'none';
+        renderer.domElement.style.cursor = '';
+      }
+    });
+    renderer.domElement.addEventListener('click', async (e) => {
+      const m = hitDevice(e);
+      if (!m) { closeDevPop(); return; }
+      const ud = m.userData || {};
+      const rb = panel.getBoundingClientRect();
+      openDevPop(ud, e.clientX - rb.left, e.clientY - rb.top);
+    });
+
+    // 3D 点击设备 → 浮动控制卡（开关 / 亮度 / 色温 / 开合，直连真机）
+    const devPop = { el: null, open: false, target: null, caps: null, range: null, timer: null };
+    const devPopEl = () => (devPop.el || (devPop.el = panel.querySelector('#devpop')));
+    const fmtK = (mired) => (mired ? Math.round(1e6 / Number(mired)) + 'K' : '—');
+
+    function closeDevPop() {
+      const el = devPopEl(); if (!el) return;
+      el.classList.remove('open');
+      el.innerHTML = '';
+      devPop.open = false; devPop.target = null;
+      if (devPop.timer) { clearInterval(devPop.timer); devPop.timer = null; }
+      document.removeEventListener('keydown', devPopEsc, true);
+    }
+    function devPopEsc(e) { if (e.key === 'Escape') closeDevPop(); }
+
+    async function devPopRefresh() {
+      const el = devPopEl(); if (!el || !devPop.open || !devPop.target) return;
+      const st = await window.aqara.twinState([devPop.target]);
+      const s2 = st && st.ok ? st.states[devPop.target] : null;
+      if (!s2) return;
+      const on = !!s2.on;
+      el.classList.toggle('on', on);
+      const iv = el.querySelector('[data-k="level"]');
+      if (iv && s2.level != null && document.activeElement !== iv) iv.value = Math.round(s2.level);
+      const lv = el.querySelector('[data-v="level"]');
+      if (lv) lv.textContent = s2.level != null ? Math.round(s2.level) + '%' : '—';
+      const cv = el.querySelector('[data-k="ct"]');
+      if (cv && s2.ct != null && document.activeElement !== cv) cv.value = Math.round(s2.ct);
+      const cval = el.querySelector('[data-v="ct"]');
+      if (cval) { const cr = (devPop.range && devPop.range.ct) || [83, 555]; cval.textContent = s2.ct != null ? fmtK(Math.min(cr[1], Math.max(cr[0], s2.ct))) : '—'; }
+      const pv = el.querySelector('[data-k="pos"]');
+      if (pv && s2.pos != null && document.activeElement !== pv) pv.value = Math.round(s2.pos);
+      const pval = el.querySelector('[data-v="pos"]');
+      if (pval) pval.textContent = s2.pos != null ? Math.round(s2.pos) + '%' : '—';
+      const dot = el.querySelector('.dot');
+      if (dot) dot.style.opacity = s2.reachable === false ? 0.25 : 1;
+      // 3D 上的状态色
+      const mesh = (ontoDeviceMeshes || []).find((mm) => mm.userData && mm.userData.deviceId && devPop.uid && mm.userData.deviceId === devPop.uid);
+      if (mesh) { mesh.userData.status = on ? 'ON' : 'OFF'; mesh.material.color.setHex(on ? 0x111111 : 0xa8adb3); }
+      const d = ((state && state.devices) || []).find((x) => x.deviceId === devPop.uid);
+      if (d) d.status = on ? 'ON' : 'OFF';
+    }
+
+    async function openDevPop(ud, x, y) {
+      const el = devPopEl(); if (!el) return;
+      closeDevPop();
+      const name = ud.name || ud.deviceId || '设备';
+      const room = ud.room || '';
+      el.innerHTML = '<div class="dh"><span class="dot"></span><span class="nm"></span><button class="x" title="关闭">×</button></div>' +
+        '<div class="sub">解析真机中…</div>';
+      el.querySelector('.nm').textContent = room ? (name + ' · ' + room) : name;
+      el.querySelector('.x').addEventListener('click', closeDevPop);
+      el.classList.add('open');
+      devPop.open = true; devPop.uid = ud.deviceId || '';
+      const pr = panel.getBoundingClientRect();
+      el.style.left = Math.max(8, Math.min(x + 12, pr.width - 234)) + 'px';
+      el.style.top = Math.max(46, Math.min(y + 12, pr.height - 240)) + 'px';
+
+      const r = (window.aqara && window.aqara.deviceResolve)
+        ? await window.aqara.deviceResolve({ deviceId: ud.deviceId, name: ud.name }) : null;
+      if (!r || !r.ok) {
+        el.querySelector('.sub').textContent = '未匹配真机';
+        el.insertAdjacentHTML('beforeend', '<div class="hint">' + ((r && r.reason) || '该设备在 Studio 中未找到对应') + '</div>' +
+          '<div class="hint">仅展示：' + (ud.status || '未知') + '</div>');
+        return;
+      }
+      devPop.target = r.deviceId; devPop.caps = r.caps; devPop.range = r.range;
+      const g = [];
+      if (r.caps.on) g.push('<div class="to"><span class="lb">开关</span><span class="sw"></span></div>');
+      if (r.caps.level) g.push('<div class="rl"><span>亮度</span><input type="range" data-k="level" min="' + r.range.level[0] + '" max="' + r.range.level[1] + '" step="' + r.range.level[2] + '" value="' + r.range.level[0] + '"><b data-v="level">—</b></div>');
+      if (r.caps.ct) g.push('<div class="rl"><span>色温</span><input type="range" data-k="ct" min="' + r.range.ct[0] + '" max="' + r.range.ct[1] + '" step="' + r.range.ct[2] + '" value="' + Math.round((r.range.ct[0] + r.range.ct[1]) / 2) + '"><b data-v="ct">—</b></div>');
+      if (r.caps.pos) g.push('<div class="rl"><span>开合</span><input type="range" data-k="pos" min="' + r.range.pos[0] + '" max="' + r.range.pos[1] + '" step="' + r.range.pos[2] + '" value="0"><b data-v="pos">—</b></div>');
+      el.querySelector('.sub').textContent = r.name + (r.matchedBy === 'manual' ? ' · 手动绑定' : '');
+      el.insertAdjacentHTML('beforeend', g.join(''));
+
+      const put = async (trait, value) => {
+        const rr = await window.aqara.twinSet({ deviceId: devPop.target, trait, value, confirm: true });
+        if (rr && rr.ok) showToast('已下发：' + (trait === 'on' ? (value ? '打开' : '关闭') : trait === 'level' ? ('亮度 ' + Math.round(value) + '%') : trait === 'pos' ? ('开合 ' + Math.round(value) + '%') : ('色温 ' + fmtK(value))));
+        else showToast('控制失败：' + ((rr && rr.reason) || '未知'));
+        setTimeout(devPopRefresh, 350);
+        setTimeout(devPopRefresh, 1600);
+      };
+      const sw = el.querySelector('.sw');
+      if (sw) sw.addEventListener('click', () => put('on', !el.classList.contains('on')));
+      const li = el.querySelector('[data-k="level"]');
+      if (li) li.addEventListener('change', () => put('level', Number(li.value)));
+      const ci = el.querySelector('[data-k="ct"]');
+      if (ci) ci.addEventListener('change', () => put('ct', Number(ci.value)));
+      const pi = el.querySelector('[data-k="pos"]');
+      if (pi) pi.addEventListener('change', () => put('pos', Number(pi.value)));
+      document.addEventListener('keydown', devPopEsc, true);
+      el.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
+      await devPopRefresh();
+      if (devPop.timer) clearInterval(devPop.timer);
+      devPop.timer = setInterval(devPopRefresh, 8000);
+    }
+
     function openModelMenu() {
       const wrap = document.createElement('div');
       wrap.className = 'pr-new-mask';
@@ -1814,12 +3182,15 @@
           models.visible = false; deviceGroup.visible = false;
           labelSprites.forEach((s) => { s.visible = false; });
           usingGlb = true;
-          glbTarget.set(0, Math.min(size.y * 0.45, 1.4), 0);
-          glbFit = Math.hypot(size.x, size.z) * 1.08;
+          glbTarget.set(0, Math.min(size.y * 0.32, 1.2), 0);
+          glbFit = Math.hypot(size.x, size.z) * 1.15;
           radius = glbFit;
+          theta = 0.12; phi = 0.78;
+          wallGroups = [];
           try { scene.background = new THREE.Color(0xe9eeeb); } catch (_) {}
           applyCam();
           console.log('[3D] 真实 GLB 场景已加载', size.x.toFixed(1), 'x', size.z.toFixed(1), 'm');
+
           setupControls(g, g2);
         }, (e) => console.error('[3D] GLB 解析失败', e));
       } catch (e) { console.error('[3D] GLB 加载异常', e); }
@@ -1883,12 +3254,21 @@
     const t = tabs.find((x) => x.type === type);
     if (t) activateTab(t.id); else addTab(type, true);
   }
+  const STATE_DEPENDENT = new Set(['devices', 'scenes', 'board', 'files']);
+  let lastRenderedProject = null;
   function renderAll() {
-    tabs.forEach((t) => { const p = panelEls[t.id]; if (p) buildPanel(p, t.type); });
+    const proj = (state && state.project && state.project.name) || '';
+    const full = proj !== lastRenderedProject;
+    lastRenderedProject = proj;
+    tabs.forEach((t) => {
+      const p = panelEls[t.id];
+      if (p && (full || STATE_DEPENDENT.has(t.type))) buildPanel(p, t.type);
+    });
     if (activeId) activateTab(activeId, false);
     renderCtx();
     reHighlight();
     applyFocus();
+    if (!full && typeof window.__twinOnState === 'function') { try { window.__twinOnState(state); } catch (_) {} }
   }
 
   // 主题：读取 + 订阅
@@ -1927,6 +3307,47 @@
         if (!DEFS[type]) return;
         const t = tabs.find((x) => x.type === type);
         if (t) activateTab(t.id); else addTab(type, true);
+      });
+    }
+    // 对话里粘贴户型图 → 识别完成：切到数字孪生并渲染 2D 户型
+    if (window.aqara && window.aqara.onFloorplanReady) {
+      window.aqara.onFloorplanReady(async (d) => {
+        try {
+          const t = tabs.find((x) => x.type === 'twin');
+          if (t) activateTab(t.id); else addTab('twin', true);
+          await new Promise((r) => setTimeout(r, 500));
+          const onto = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+          if (onto && onto.ok) {
+            try { if (typeof window.__buildPlan2D === 'function') window.__buildPlan2D(onto.model); } catch (_) {}
+            document.body.classList.add('show-plan2d');
+            window.dispatchEvent(new Event('aqara-show-2d'));
+          }
+          try {
+            const onto2 = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
+            if (onto2 && onto2.ok) { try { window.__buildPlan2D(onto2.model); } catch (_) {} }
+            document.body.classList.add('show-plan2d');
+            window.dispatchEvent(new Event('aqara-show-2d'));
+            window.dispatchEvent(new Event('aqara-refresh-warn'));
+          } catch (_) {}
+          const n = (d && d.rooms) || 0;
+          showToast('📐 已识别户型图：房间 ' + n + ' · 墙 ' + ((d && d.walls) || 0) + ' · 门 ' + ((d && d.doors) || 0) + ' · 窗 ' + ((d && d.windows) || 0));
+        } catch (_) {}
+      });
+    }
+    // 从输入框「连接器」菜单跳转 → 打开对应连接器卡片并高亮
+    if (window.aqara && window.aqara.onFocusConnector) {
+      window.aqara.onFocusConnector(async (key) => {
+        const t = tabs.find((x) => x.type === 'partners') || null;
+        if (t) activateTab(t.id); else addTab('partners', true);
+        await new Promise((r) => setTimeout(r, 350));
+        const segBtn = [...document.querySelectorAll('#pr-seg [data-tab]')].find((b) => b.textContent === '连接器');
+        if (segBtn) segBtn.click();
+        await new Promise((r) => setTimeout(r, 700));
+        const card = document.querySelector('[data-conn="' + String(key).replace(/"/g, '') + '"]');
+        if (!card) { showToast('未找到该连接器'); return; }
+        card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        card.classList.add('flash');
+        setTimeout(() => card.classList.remove('flash'), 1600);
       });
     }
     // 手机扫码上传完成 → 刷新资料库

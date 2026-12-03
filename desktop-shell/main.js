@@ -57,6 +57,13 @@ const DSH_HOME_DIR = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
 const SKILLS_DIR = path.join(DSH_HOME_DIR, 'skills');
 const SKILLS_DISABLED_DIR = path.join(SKILLS_DIR, '.disabled');
 // 连接器（MCP）注册表 + 写入 dsh 的真实 patch 配置
+// 跨作用域持有（户型图监听/项目标记）
+let __readMemory = null;
+let __writeMemory = null;
+let __memoryPath = null;
+let __consolidateMemory = null;
+let __watchFloorplan = null;
+let __syncActiveProject = null;
 const CONNECTORS_FILE = path.join(__dirname, 'connectors.json');
 const MCP_PATCH_FILE = path.join(DSH_HOME_DIR, 'profiles', 'web', 'cordis.patch.yml');
 // 资料库（真实文件目录）
@@ -184,6 +191,292 @@ function sendState(name) {
 
 function startStateSync() {
   ipcMain.handle('aqara:get-state', () => readState());
+  // ---------- 项目记忆（按项目隔离） ----------
+  const memoryPath = () => path.join(projectDirOf(), 'memory.json');
+  const memoryDefaults = () => ({ version: 1, updatedAt: '', flags: { read: true, write: true, consolidate: true }, items: [] });
+  const readMemory = () => {
+    try {
+      const m = JSON.parse(fs.readFileSync(memoryPath(), 'utf8'));
+      return Object.assign(memoryDefaults(), m, { flags: Object.assign(memoryDefaults().flags, m.flags || {}) });
+    } catch (_) { return memoryDefaults(); }
+  };
+  __readMemory = readMemory;
+  const writeMemory = (m) => {
+    m.updatedAt = new Date().toISOString();
+    fs.writeFileSync(memoryPath(), JSON.stringify(m, null, 2));
+    return m;
+  };
+  const summarizeMemory = (m) => {
+    const items = (m.items || []).filter((x) => x && x.text);
+    if (!items.length) return '';
+    const byType = { preference: '偏好', fact: '事实', pattern: '习惯', decision: '决策' };
+    const lines = items.slice(0, 40).map((x) => '- [' + (byType[x.type] || '记忆') + '] ' + x.text);
+    return '## 项目记忆（Agent 需遵守）\n' + lines.join('\n');
+  };
+  const consolidateMemory = (m) => {
+    const seen = new Set(); const out = [];
+    (m.items || []).forEach((x) => {
+      if (!x || !x.text) return;
+      const key = String(x.text).trim().toLowerCase().replace(/\s+/g, ' ');
+      if (seen.has(key)) { const hit = out.find((y) => y.__k === key); if (hit) hit.hits = (hit.hits || 1) + 1; return; }
+      seen.add(key); out.push(Object.assign({}, x, { __k: key, hits: x.hits || 1 }));
+    });
+    out.forEach((x) => delete x.__k);
+    m.items = out.slice(-200);
+    return m;
+  };
+  __writeMemory = writeMemory;
+  __consolidateMemory = consolidateMemory;
+  __memoryPath = memoryPath;
+  ipcMain.handle('aqara:memory-get', () => {
+    const m = readMemory();
+    return { ok: true, flags: m.flags, items: m.items || [], summary: summarizeMemory(m), updatedAt: m.updatedAt, path: memoryPath(), project: (readProjState().project || {}).name };
+  });
+  ipcMain.handle('aqara:memory-set-flags', (_e, p) => {
+    const m = readMemory();
+    m.flags = Object.assign({}, m.flags, p || {});
+    writeMemory(m);
+    try { touchContext(); } catch (_) {}
+    return { ok: true, flags: m.flags };
+  });
+  ipcMain.handle('aqara:memory-add', (_e, p) => {
+    const m = readMemory();
+    const text = String((p && p.text) || '').trim();
+    if (!text) return { ok: false, reason: '内容不能为空' };
+    m.items.push({ id: 'mm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type: (p && p.type) || 'fact', text: text.slice(0, 500), source: (p && p.source) || 'user', createdAt: new Date().toISOString(), hits: 1 });
+    if (m.flags.consolidate) consolidateMemory(m);
+    writeMemory(m);
+    try { touchContext(); } catch (_) {}
+    return { ok: true, items: m.items };
+  });
+  ipcMain.handle('aqara:memory-delete', (_e, id) => {
+    const m = readMemory();
+    m.items = (m.items || []).filter((x) => x.id !== id);
+    writeMemory(m);
+    try { touchContext(); } catch (_) {}
+    return { ok: true, items: m.items };
+  });
+  ipcMain.handle('aqara:memory-clear', () => {
+    const m = readMemory();
+    m.items = [];
+    writeMemory(m);
+    try { touchContext(); } catch (_) {}
+    return { ok: true, items: [] };
+  });
+  ipcMain.handle('aqara:memory-consolidate', () => {
+    const m = readMemory();
+    consolidateMemory(m);
+    writeMemory(m);
+    return { ok: true, items: m.items };
+  });
+
+  // ---------- 空间（一个项目可有多个 3D 空间/户型） ----------
+  const spStatePath = (name) => path.join(projectDirOf(name), 'state.json');
+  const spRead = () => JSON.parse(fs.readFileSync(spStatePath(), 'utf8'));
+  const spWrite = (st) => {
+    fs.writeFileSync(spStatePath(), JSON.stringify(st, null, 2));
+    try { fs.writeFileSync(path.join(__dirname, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {}
+  };
+  const spLibDir = () => path.join(projectDirOf(), 'library', 'generated');
+  const SPACE_NAME_CN = { 'spatial_model.json': '主空间', 'home.manifest.json': '主空间' };
+  const guessSpaceName = (file) => {
+    const base = path.basename(String(file || ''));
+    if (SPACE_NAME_CN[base]) return SPACE_NAME_CN[base];
+    const m = /^floorplan_(\d{8})?(\d{6})?(_graph)?\.json$/.exec(base);
+    if (m && m[2]) return '户型 ' + m[2].slice(0, 2) + ':' + m[2].slice(2, 4) + ':' + m[2].slice(4, 6);
+    return base.replace(/\.json$/i, '').replace(/_graph$/, '');
+  };
+  const modelRefOf = (sp) => ({ file: sp.modelFile, units: 'mm', projectName: sp.name, ratioEstimated: !!sp.ratioEstimated, ratio: sp.ratio || 0, sourcePath: sp.sourceImage || '' });
+  const normalizeSpaces = (st) => {
+    const hidden = new Set(Array.isArray(st.hiddenSpaces) ? st.hiddenSpaces : []);
+    const spaces = (Array.isArray(st.spaces) ? st.spaces : []).filter((x) => !hidden.has(x.modelFile));
+    const have = new Set(spaces.map((x) => x.modelFile));
+    const m = (st.ontology && st.ontology.model && st.ontology.model.file) || '';
+    if (m && !have.has(m)) {
+      spaces.push({ id: 'sp_' + Math.random().toString(36).slice(2, 8), name: guessSpaceName(m), modelFile: m, graphFile: (st.ontology.graph && st.ontology.graph.file) || '', kind: 'model' });
+      have.add(m);
+    }
+    // 扫描资料库 generated 里尚未登记的空间文件（models/graph）
+    try {
+      const dir = spLibDir();
+      if (fs.existsSync(dir)) {
+        fs.readdirSync(dir).filter((n) => /\.json$/i.test(n) && !/_graph\.json$/i.test(n) && /^(floorplan_|spatial_model)/i.test(n)).forEach((n) => {
+          const rel = 'generated/' + n;
+          if (have.has(rel) || hidden.has(rel)) return;
+          const g = 'generated/' + n.replace(/\.json$/i, '_graph.json');
+          spaces.push({ id: 'sp_' + Math.random().toString(36).slice(2, 8), name: guessSpaceName(n), modelFile: rel, graphFile: fs.existsSync(path.join(dir, n.replace(/\.json$/i, '_graph.json'))) ? g : '', kind: 'model' });
+          have.add(rel);
+        });
+      }
+    } catch (_) {}
+    // GLB 资源也登记为空间（不可矢量化，但可加载预览）
+    try {
+      const roots = [path.join(projectDirOf(), 'library'), spLibDir()];
+      roots.forEach((dir) => {
+        if (!fs.existsSync(dir)) return;
+        fs.readdirSync(dir).filter((n) => /\.glb$/i.test(n)).forEach((n) => {
+          const rel = (dir === spLibDir() ? 'generated/' : '') + n;
+          if (have.has(rel) || hidden.has(rel)) return;
+          spaces.push({ id: 'sp_' + Math.random().toString(36).slice(2, 8), name: n.replace(/\.glb$/i, ''), modelFile: rel, graphFile: '', kind: 'glb' });
+          have.add(rel);
+        });
+      });
+    } catch (_) {}
+    st.spaces = spaces;
+    if (!st.activeSpace || !spaces.some((x) => x.id === st.activeSpace)) {
+      st.activeSpace = m ? ((spaces.find((x) => x.modelFile === m) || {}).id || (spaces[0] && spaces[0].id) || '') : ((spaces[0] && spaces[0].id) || '');
+    }
+    return st;
+  };
+  const activeSpaceOf = (st) => (st.spaces || []).find((x) => x.id === st.activeSpace) || null;
+  ipcMain.handle('aqara:list-spaces', () => {
+    const st = spRead();
+    const before = JSON.stringify(st.spaces || []);
+    normalizeSpaces(st);
+    if (JSON.stringify(st.spaces) !== before) spWrite(st);
+    return { ok: true, spaces: st.spaces, activeSpace: st.activeSpace, project: (st.project || {}).name };
+  });
+  ipcMain.handle('aqara:rename-space', async (_e, p) => {
+    try {
+      const st = spRead();
+      normalizeSpaces(st);
+      const sp = (st.spaces || []).find((x) => x.id === (p && p.id));
+      if (!sp) return { ok: false, reason: '空间不存在' };
+      const name = String((p && p.name) || '').trim();
+      if (!name) return { ok: false, reason: '名称不能为空' };
+      sp.name = name.slice(0, 40);
+      if (st.activeSpace === sp.id && st.ontology && st.ontology.model) st.ontology.model.projectName = sp.name;
+      spWrite(st);
+      try { touchContext(); } catch (_) {}
+      if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:space-changed', { id: sp.id, name: sp.name });
+      return { ok: true, space: { id: sp.id, name: sp.name } };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  ipcMain.handle('aqara:delete-space', async (_e, p) => {
+    try {
+      const st = spRead();
+      normalizeSpaces(st);
+      const id = p && p.id;
+      const idx = (st.spaces || []).findIndex((x) => x.id === id);
+      if (idx < 0) return { ok: false, reason: '空间不存在' };
+      const [removed] = st.spaces.splice(idx, 1);
+      // 文件不删，避免误删资产；记录墓碑，避免被自动扫描重新加回
+      st.hiddenSpaces = Array.from(new Set([...(st.hiddenSpaces || []), removed.modelFile].filter(Boolean)));
+      const wasActive = st.activeSpace === id;
+      if (wasActive) {
+        const next = st.spaces[0];
+        st.activeSpace = next ? next.id : '';
+        if (next) {
+          st.ontology = Object.assign({}, st.ontology, { model: modelRefOf(next) });
+          if (next.graphFile) st.ontology.graph = { file: next.graphFile }; else delete st.ontology.graph;
+        } else {
+          st.ontology = {};
+        }
+      }
+      spWrite(st);
+      try { touchContext(); } catch (_) {}
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:space-removed', { id, wasActive });
+        if (wasActive && st.activeSpace) panelView.webContents.send('aqara:space-changed', { id: st.activeSpace, name: (st.spaces[0] || {}).name || '' });
+      }
+      return { ok: true, removed: { id: removed.id, name: removed.name }, activeSpace: st.activeSpace, spaces: st.spaces.map((x) => ({ id: x.id, name: x.name })) };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  // 空间缩略图：模型类空间用房间多边形生成 SVG（GLB 无缩略图）
+  const thumbCache = new Map();
+  const svgThumbOf = (abs) => {
+    try {
+      if (!abs || !fs.existsSync(abs)) return null;
+      const mt = fs.statSync(abs).mtimeMs;
+      const cached = thumbCache.get(abs);
+      if (cached && cached.mt === mt) return cached.svg;
+      const model = JSON.parse(fs.readFileSync(abs, 'utf8'));
+      const lv = (model.levels || [])[0] || {};
+      const polys = []; const pts = [];
+      [...(lv.rooms || []), ...(lv.zones || [])].forEach((r) => {
+        const b = (r.boundary || []).map((pt) => (Array.isArray(pt) ? [pt[0], pt[1]] : [pt.x, pt.y])).filter((q) => Number.isFinite(q[0]) && Number.isFinite(q[1]));
+        if (b.length >= 3) { polys.push(b); b.forEach((q) => pts.push(q)); }
+      });
+      (lv.walls || []).forEach((w) => { if (w.startPoint) pts.push([w.startPoint.x, w.startPoint.y]); if (w.endPoint) pts.push([w.endPoint.x, w.endPoint.y]); });
+      if (!pts.length) return null;
+      const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const pad = Math.max(50, (maxX - minX) * 0.06);
+      const w = maxX - minX + pad * 2, h = maxY - minY + pad * 2;
+      const fy = (y) => (maxY + minY) - y;
+      const body = polys.map((b) => '<polygon points="' + b.map((q) => q[0] + ',' + fy(q[1])).join(' ') + '" fill="#efefec" stroke="#141414" stroke-width="' + Math.max(60, pad * 0.9) + '"/>').join('') +
+        (lv.walls || []).filter((x) => x.startPoint && x.endPoint).map((x) => '<line x1="' + x.startPoint.x + '" y1="' + fy(x.startPoint.y) + '" x2="' + x.endPoint.x + '" y2="' + fy(x.endPoint.y) + '" stroke="#141414" stroke-width="' + Math.max(40, x.thickness || 100) + '"/>').join('');
+      const svg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (minX - pad) + ' ' + (minY - pad) + ' ' + w + ' ' + h + '"><rect width="100%" height="100%" fill="#ffffff"/>' + body + '</svg>');
+      thumbCache.set(abs, { mt, svg });
+      return svg;
+    } catch (_) { return null; }
+  };
+  ipcMain.handle('aqara:space-thumb', (_e, id) => {
+    try {
+      const st = spRead();
+      normalizeSpaces(st);
+      const sp = (st.spaces || []).find((x) => x.id === id);
+      if (!sp) return { ok: false, reason: '空间不存在' };
+      if (sp.kind === 'glb') return { ok: true, svg: null };
+      return { ok: true, svg: svgThumbOf(path.join(projectDirOf(), 'library', sp.modelFile)) };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  // 项目卡缩略图：取该项目「当前空间」的平面图（GLB 项目返回 null）
+  ipcMain.handle('aqara:project-thumb', (_e, name) => {
+    try {
+      const stPath = spStatePath(name);
+      if (!fs.existsSync(stPath)) return { ok: true, svg: null };
+      const st = JSON.parse(fs.readFileSync(stPath, 'utf8'));
+      const spaces = Array.isArray(st.spaces) ? st.spaces : [];
+      const active = spaces.find((x) => x.id === st.activeSpace) || spaces[0]
+        || ((st.ontology && st.ontology.model && st.ontology.model.file) ? { modelFile: st.ontology.model.file, kind: 'model' } : null);
+      if (!active || active.kind === 'glb') return { ok: true, svg: null };
+      const abs = path.join(projectDirOf(name), 'library', active.modelFile);
+      return { ok: true, svg: svgThumbOf(abs) };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  ipcMain.handle('aqara:switch-space', async (_e, q) => {
+    try {
+      const st = spRead();
+      normalizeSpaces(st);
+      const key = String(q || '').trim();
+      const list = st.spaces || [];
+      if (!list.length) return { ok: false, reason: '当前项目还没有空间' };
+      const hit = list.find((x) => x.id === key)
+        || list.find((x) => (x.name || '') === key)
+        || list.find((x) => (x.name || '').includes(key) || key.includes(x.name || ''));
+      if (!hit) return { ok: false, reason: '找不到空间「' + key + '」', spaces: list.map((x) => x.name) };
+      st.activeSpace = hit.id;
+      st.ontology = Object.assign({}, st.ontology, { model: modelRefOf(hit) });
+      if (hit.graphFile) st.ontology.graph = { file: hit.graphFile }; else delete st.ontology.graph;
+      spWrite(st);
+      try { touchContext(); } catch (_) {}
+      if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:space-changed', { id: hit.id, name: hit.name });
+      return { ok: true, space: { id: hit.id, name: hit.name }, spaces: list.map((x) => x.name) };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  ipcMain.handle('aqara:set-space', async (_e, id) => {
+    try {
+      const st = spRead();
+      normalizeSpaces(st);
+      const sp = (st.spaces || []).find((x) => x.id === id);
+      if (!sp) return { ok: false, reason: '空间不存在' };
+      st.activeSpace = sp.id;
+      st.ontology = Object.assign({}, st.ontology, {
+        model: modelRefOf(sp),
+        graph: sp.graphFile ? { file: sp.graphFile } : undefined,
+      });
+      if (!sp.graphFile) delete st.ontology.graph;
+      spWrite(st);
+      try { touchContext(); } catch (_) {}
+      if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:space-changed', { id: sp.id, name: sp.name });
+      return { ok: true, space: sp };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
   ipcMain.handle('aqara:list-projects', () => ({ current: currentProject, projects: listProjects() }));
   ipcMain.handle('aqara:switch-project', (_e, name) => {
     if (!fs.existsSync(statePathOf(name))) return { ok: false, reason: 'not-found' };
@@ -192,6 +485,8 @@ function startStateSync() {
     sendState(name);
     switchDshWorkspace(name);
     touchContext();
+    try { if (__syncActiveProject) __syncActiveProject(); } catch (_) {}
+    try { if (__watchFloorplan) __watchFloorplan(); } catch (_) {}
     console.log('[shell] 切换项目 →', name);
     return { ok: true, current: name };
   });
@@ -305,6 +600,10 @@ function startStateSync() {
         L.push('        transport: stdio');
         L.push('        command: ' + JSON.stringify(c.command || ''));
         if (Array.isArray(c.args) && c.args.length) L.push('        args: [' + c.args.map((a) => JSON.stringify(String(a))).join(', ') + ']');
+        if (c.env && typeof c.env === 'object' && Object.keys(c.env).length) {
+          L.push('        env:');
+          for (const k of Object.keys(c.env)) L.push('          ' + k + ': ' + JSON.stringify(String(c.env[k])));
+        }
       }
       L.push('        failOnStartupError: false');
       return L.join('\n');
@@ -333,6 +632,45 @@ function startStateSync() {
     const list = readConnectors();
     return { ok: true, servers: list, configPath: MCP_PATCH_FILE, exists: fs.existsSync(MCP_PATCH_FILE), patch: (() => { try { return fs.readFileSync(MCP_PATCH_FILE, 'utf8'); } catch (_) { return ''; } })() };
   });
+  // 输入框「连接器」菜单：列表 + 状态
+  ipcMain.handle('aqara:connectors-list', async () => {
+    try {
+      const items = [];
+      let st = null; try { st = studioInfo || null; } catch (_) {}
+      const studioOn = !!(studioAdapter && studioInfo && studioInfo.connected);
+      items.push({ id: 'studio', name: 'Studio', desc: '局域网空间运行时：设备状态 / 控制 / 入网', status: studioOn ? 'on' : 'off', statusText: studioOn ? '已连接' : '未连接' });
+      let bl = null; try { bl = detectBlender(); } catch (_) {}
+      let blBridge = false;
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 1200);
+        const rr = await fetch('http://127.0.0.1:9887/ping', { signal: ctrl.signal });
+        clearTimeout(tid);
+        const jj = await rr.json();
+        blBridge = !!(jj && jj.ok);
+      } catch (_) {}
+      const blOn = blBridge;
+      items.push({ id: 'blender', name: 'Blender', desc: '3D 数字孪生建模与导出（MCP 桥）', status: blOn ? 'on' : 'off', statusText: blOn ? '已连接' : (bl && bl.installed ? '未连接' : '未安装') });
+      let cred = null; try { cred = credSummary(); } catch (_) {}
+      items.push({ id: 'aqara-cloud', name: 'Aqara 云接入', desc: 'OpenAPI 凭据：查询与控制真实设备', status: (cred && cred.configured) ? 'on' : 'off', statusText: (cred && cred.configured) ? '已配置' : '未配置' });
+      const builtinNames = new Set(['studio', 'blender']);
+      (readConnectors() || []).filter((c) => !builtinNames.has(String(c.name || '').toLowerCase())).forEach((c) => {
+        items.push({ id: 'mcp:' + (c.id || c.name), name: c.name || c.id, desc: (c.type === 'remote' ? '远程 MCP：' : '本地 MCP：') + (c.url || (Array.isArray(c.command) ? c.command.join(' ') : (c.command || ''))), status: c.enabled ? 'on' : 'off', statusText: c.enabled ? '已启用' : '未启用' });
+      });
+      return { ok: true, items };
+    } catch (e) { return { ok: false, reason: e && e.message, items: [] }; }
+  });
+  ipcMain.handle('aqara:open-connector', (_e, key) => {
+    try {
+      if (panelMode !== 'normal') setPanelMode('normal');
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:activate-tab', 'partners');
+        setTimeout(() => { try { if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:focus-connector', String(key || '')); } catch (_) {} }, 600);
+      }
+      return { ok: true };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
   ipcMain.handle('aqara:add-connector', (_e, c) => {
     try {
       const list = readConnectors();
@@ -414,8 +752,23 @@ function startStateSync() {
       '- 更新：' + new Date().toISOString(),
       '- 房间数：' + rooms + ' ｜ 设备数：' + devices + ' ｜ 场景数：' + scenes,
       model ? ('- 数字孪生：' + model.file + '（可控通道 ' + model.controls + '）') : '- 数字孪生：（无）', '',
+      '## 3D 空间（本项目）',
+      (st.spaces || []).length
+        ? (st.spaces || []).map((x) => '- ' + (x.id === st.activeSpace ? '**[当前]** ' : '') + x.name + '｜' + x.modelFile + (x.graphFile ? ('｜图谱 ' + x.graphFile) : '')).join('\n')
+          + '\n- 切换空间可调用 mcp__floorplan__switch_space（传 id 或名称）；列出空间用 mcp__floorplan__list_spaces。'
+        : '- （无）',
+      '',
       '## 资料库（本项目）',
       libFiles.length ? libFiles.map((n) => '- library/' + n).join('\n') : '- （空）', '',
+      (() => {
+        try {
+          const mem = readMemory();
+          if (!mem.flags || !mem.flags.read) return '## 项目记忆\n- （读取已关闭）';
+          const sum = summarizeMemory(mem);
+          return sum || '## 项目记忆\n- （暂无）';
+        } catch (_) { return '## 项目记忆\n- （暂无）'; }
+      })(),
+      '',
       '## 已启用技能',
       skills.length ? skills.map((s) => '- ' + s).join('\n') : '- （无）', '',
       '## 连接器（MCP）',
@@ -428,6 +781,731 @@ function startStateSync() {
   }
   const touchContext = () => { try { buildProjectContext(); } catch (_) {} };
   ipcMain.handle('aqara:get-context', (_e, name) => { try { return Object.assign({ ok: true }, buildProjectContext(name)); } catch (e) { return { ok: false, reason: e && e.message }; } });
+
+  // ---------- 图谱 / 模型 解析（上传 → state.json）----------
+  const parseGraphJson = (j) => {
+    const nodes = j.nodes || [], edges = j.edges || [];
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const rooms = [], devices = [], counts = {};
+    for (const n of nodes) {
+      const p = n.properties || {};
+      counts[n.nodeType] = (counts[n.nodeType] || 0) + 1;
+      if (n.nodeType === 'Room' || n.nodeType === 'Zone') rooms.push({ name: p.name || n.nodeType, kind: n.nodeType, area: (p.area != null ? p.area : null) });
+      if (n.nodeType === 'Device') devices.push({ deviceId: p.deviceId, name: p.name || p.deviceName, model: p.model || '', types: p.deviceTypesList || [], room: '' });
+    }
+    const devByKey = new Map(devices.map((d) => [d.deviceId || d.name, d]));
+    for (const e of edges) {
+      if (e.edgeType !== 'belongsTo') continue;
+      const a = byId.get(e.source);
+      if (a && a.nodeType === 'Device') {
+        const t = byId.get(e.target);
+        const d = devByKey.get((a.properties || {}).deviceId || (a.properties || {}).name);
+        if (d && t) d.room = (t.properties && t.properties.name) || t.nodeType;
+      }
+    }
+    return { kind: 'graph', meta: j.meta || {}, rooms, devices, counts, nodeCount: nodes.length, edgeCount: edges.length };
+  };
+  const parseModelJson = (j) => {
+    const levels = (j.levels || []).map((l) => ({
+      name: l.name, level: l.level, elevation: l.elevation, height: l.height,
+      counts: {
+        walls: (l.walls || []).length, doors: (l.doors || []).length,
+        windows: (l.windows || []).length + (l.cornerWindows || []).length,
+        rooms: (l.rooms || []).length, zones: (l.zones || []).length,
+        furniture: (l.furniture || []).length, appliances: (l.homeAppliances || []).length,
+        devices: (l.devices || []).length,
+      },
+    }));
+    return { kind: 'model', meta: j.meta || {}, levels };
+  };
+  const parseOntologyFile = (absPath) => {
+    const j = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+    if (Array.isArray(j.levels) || j._editorScene) return parseModelJson(j);
+    if (Array.isArray(j.nodes) && Array.isArray(j.edges)) return parseGraphJson(j);
+    return { kind: 'unknown' };
+  };
+
+  const parseOntologyNames = (names) => {
+    try {
+      const list = [].concat(names || []);
+      if (!list.length) return { ok: false, reason: '未指定文件' };
+      const sp = path.join(projectDirOf(), 'state.json');
+      const st = JSON.parse(fs.readFileSync(sp, 'utf8'));
+      st.ontology = st.ontology || {};
+      const summary = { files: [], rooms: 0, devices: 0 };
+      for (const name of list) {
+        const abs = libAbs(name);
+        if (!fs.existsSync(abs)) continue;
+        const parsed = parseOntologyFile(abs);
+        if (parsed.kind === 'graph') {
+          st.ontology.graph = { file: name, nodeCount: parsed.nodeCount, edgeCount: parsed.edgeCount, counts: parsed.counts, rooms: parsed.rooms, meta: parsed.meta };
+          const byName = new Map((st.rooms || []).map((r) => [r.name, r]));
+          parsed.rooms.forEach((r) => byName.set(r.name, Object.assign({}, byName.get(r.name), r)));
+          st.rooms = [...byName.values()];
+          const devById = new Map((st.devices || []).map((d) => [d.deviceId || d.name, d]));
+          parsed.devices.forEach((d) => {
+            const k = d.deviceId || d.name;
+            devById.set(k, Object.assign({}, devById.get(k), { deviceId: d.deviceId, name: d.name || (devById.get(k) || {}).name, room: d.room || (devById.get(k) || {}).room, model: d.model || (devById.get(k) || {}).model }));
+          });
+          st.devices = [...devById.values()];
+          summary.rooms += parsed.rooms.length; summary.devices += parsed.devices.length;
+        } else if (parsed.kind === 'model') {
+          st.ontology.model = { file: name, units: parsed.meta.units, projectName: parsed.meta.projectName, levels: parsed.levels };
+        }
+        summary.files.push({ file: name, kind: parsed.kind });
+      }
+      st.ui = Object.assign({}, st.ui, { focus: 'devices' });
+      fs.writeFileSync(sp, JSON.stringify(st, null, 2));
+      console.log('[shell] 图谱/模型已解析 →', JSON.stringify(summary.files));
+      return { ok: true, summary, rooms: (st.rooms || []).length, devices: (st.devices || []).length };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  };
+  ipcMain.handle('aqara:parse-ontology', (_e, names) => parseOntologyNames(names));
+
+  // ---------- 场景卡片：预览 / 部署 / 执行 ----------
+  const syncActiveProject = () => { try { fs.writeFileSync(path.join(__dirname, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {} };
+  const readProjState = () => JSON.parse(fs.readFileSync(path.join(projectDirOf(), 'state.json'), 'utf8'));
+  const writeProjState = (st) => {
+    fs.writeFileSync(path.join(projectDirOf(), 'state.json'), JSON.stringify(st, null, 2));
+    try { fs.writeFileSync(path.join(__dirname, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {}
+  };
+  const normScene = (s, i) => {
+    const obj = (typeof s === 'string') ? { name: s, actions: [] } : Object.assign({}, s);
+    return { index: i, name: obj.name || ('场景 ' + (i + 1)), status: obj.status || 'draft', actions: Array.isArray(obj.actions) ? obj.actions : [], studioSceneId: obj.studioSceneId || '', count: (Array.isArray(obj.actions) ? obj.actions.length : 0) };
+  };
+  // ---- 设备映射：图谱/虚拟 deviceId → Studio 真实（带 model）设备（纯函数见 lib/device-map.js）----
+  const { buildDeviceIndex: buildIdxOf, resolveActions: resolveActsOf, findNonSceneDevices } = require('./lib/device-map');
+  const buildDeviceIndex = async () => buildIdxOf(await studioAdapter.listDevices());
+  const resolveActions = (idx, actions, nameMap) => resolveActsOf(idx, actions, nameMap);
+  const nameMapOf = (st) => new Map((st.devices || []).map((d) => [d.deviceId || d.name, d.name]));
+  ipcMain.handle('aqara:scene-resolve', async (_e, p) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      const st = readProjState(); const arr = st.scenes || []; const i = (p && p.index != null) ? p.index : (arr.length - 1);
+      if (!arr[i]) return { ok: false, reason: '没有可解析的场景' };
+      const sc = normScene(arr[i], i);
+      const idx = await buildDeviceIndex();
+      const res = resolveActions(idx, sc.actions, nameMapOf(st));
+      return { ok: true, name: sc.name, total: sc.actions.length, resolved: res.items, unresolved: res.unresolved, studio: { total: idx.total, usable: idx.usable } };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  ipcMain.handle('aqara:scene-card', () => {
+    try {
+      const st = readProjState(); const arr = st.scenes || [];
+      const sc = arr.length ? normScene(arr[arr.length - 1], arr.length - 1) : null;
+      // 最近产物（资料库文件）：给卡片一个「打开资料库」的入口
+      let artifact = null;
+      try {
+        const files = st.files || [];
+        const f = files.find((x) => x && x.name) || null;
+        if (f) artifact = { name: String(f.name).slice(0, 30), path: f.path || f.name };
+      } catch (_) {}
+      // 主动预警：场景里若含 Studio 不接受的设备，卡片渲染时就标黄提示，不必等点部署
+      let warn = null;
+      try {
+        if (sc && sc.actions && sc.actions.length) {
+          const bad = findNonSceneDevices(st.devices, sc.actions);
+          if (bad.length) warn = { count: bad.length, devices: bad.map((b) => b.name) };
+        }
+      } catch (_) {}
+      return { ok: true, scene: sc, total: arr.length, artifact, warn };
+    }
+    catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  ipcMain.handle('aqara:scene-preview', (_e, p) => {
+    try {
+      const st = readProjState(); const arr = st.scenes || []; const i = (p && p.index != null) ? p.index : (arr.length - 1);
+      if (!arr[i]) return { ok: false, reason: '没有可预览的场景' };
+      const sc = normScene(arr[i], i);
+      if (!sc.actions.length) return { ok: false, reason: '该场景没有动作，无法预览' };
+      if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:preview-scene', { actions: sc.actions, name: sc.name });
+      return { ok: true, name: sc.name, count: sc.actions.length };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  ipcMain.handle('aqara:scene-preview-off', () => { try { if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:preview-scene-off'); } catch (_) {} return { ok: true }; });
+  ipcMain.handle('aqara:scene-deploy', async (_e, p) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '部署会写入 Studio，请确认' };
+      const st = readProjState(); const arr = st.scenes || []; const i = (p.index != null) ? p.index : (arr.length - 1);
+      if (!arr[i]) return { ok: false, reason: '没有可部署的场景' };
+      const sc = normScene(arr[i], i);
+      if (!sc.actions.length) return { ok: false, reason: '该场景没有动作，无法部署' };
+      const idx = await buildDeviceIndex();
+      const res = resolveActions(idx, sc.actions, nameMapOf(st));
+      if (res.unresolved.length) {
+        auditLog({ method: 'scene.deploy', params: { name: sc.name }, ok: false, error: 'unresolved devices: ' + res.unresolved.length });
+        return { ok: false, reason: 'need_mapping', message: `有 ${res.unresolved.length} 个设备在 Studio 里找不到带型号的真实设备，请先修正场景`, unresolved: res.unresolved, resolved: res.items };
+      }
+      // 软提示：遥控器/传感器/网关等设备有型号、能映射，但 Studio 场景校验器不接受它们的 OnOff 动作，
+      // 直接下发会得到难懂的 HTTP 400。提前拦下并给出可读提示。
+      const nonScene = findNonSceneDevices(st.devices, sc.actions);
+      if (nonScene.length) {
+        auditLog({ method: 'scene.deploy', params: { name: sc.name }, ok: false, error: 'non-scene devices: ' + nonScene.length });
+        return { ok: false, reason: 'unsupported_devices', message: `有 ${nonScene.length} 个设备不能用于灯控场景（Studio 会拒绝）`, unsupported: nonScene, resolved: res.items };
+      }
+      const toById = new Map(res.items.map((m) => [m.from, m.to]));
+      const mappedActions = sc.actions.map((a) => { const to = toById.get(a.deviceId); return (to && to !== a.deviceId) ? Object.assign({}, a, { deviceId: to }) : a; });
+      const payload = { name: sc.name, config: { metadata: { scope: [] }, actions: [{ type: 'device.batch', id: 'action-1', items: mappedActions }] } };
+      const id = await studioAdapter.createScene(payload);
+      arr[i] = Object.assign({}, (typeof arr[i] === 'string' ? { name: arr[i] } : arr[i]), { status: 'deployed', studioSceneId: id, deployedAt: new Date().toISOString(), deviceMap: res.items });
+      st.scenes = arr; writeProjState(st);
+      auditLog({ method: 'scene.deploy', params: { name: sc.name, id }, ok: !!id });
+      return { ok: true, sceneId: id, name: sc.name, mapped: res.items.filter((m) => m.to !== m.from).length, resolved: res.items };
+    } catch (e) { auditLog({ method: 'scene.deploy', params: p, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
+  });
+  ipcMain.handle('aqara:scene-execute', async (_e, p) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '执行会在实景空间生效，请确认' };
+      const st = readProjState(); const arr = st.scenes || []; const i = (p.index != null) ? p.index : (arr.length - 1);
+      if (!arr[i]) return { ok: false, reason: '没有可执行的场景' };
+      const sc = normScene(arr[i], i);
+      if (!sc.studioSceneId) return { ok: false, reason: '请先部署到 Studio 再执行' };
+      await studioAdapter.executeScene(sc.studioSceneId);
+      arr[i] = Object.assign({}, (typeof arr[i] === 'string' ? { name: arr[i] } : arr[i]), { status: 'executed', executedAt: new Date().toISOString() });
+      st.scenes = arr; writeProjState(st);
+      auditLog({ method: 'scene.execute', params: { name: sc.name, id: sc.studioSceneId }, ok: true });
+      return { ok: true, name: sc.name };
+    } catch (e) { auditLog({ method: 'scene.execute', params: p, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
+  });
+
+  // ---------- 孪生真机联动：manifest 光源 → Studio 真实设备 ----------
+  const twinMeta = new Map();  // deviceId → { endpointId, model, name, caps: {on, level, ct} }
+  const readTwinOverrides = () => {
+    try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'workspace', 'models', 'twin-overrides.json'), 'utf8')); } catch (_) { return {}; }
+  };
+  const readManifestFile = () => {
+    const p = path.join(__dirname, 'workspace', 'models', 'home.manifest.json');
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  };
+  const parseDevMeta = (defs) => {
+    for (const d of defs || []) {
+      const caps = {};
+      let endpointId = null;
+      for (const ep of d.endpoints || []) {
+        for (const fn of ep.functions || []) {
+          for (const t of fn.traits || []) {
+            const param = t.parameter || {};
+            const code = t.traitCode;
+            const rec = { traitCode: code, functionCode: fn.functionCode, endpointId: ep.endpointId, writable: !!param.writable, param, value: t.value };
+            if (code === 'OnOff') { caps.on = rec; endpointId = ep.endpointId; }
+            else if (code === 'CurrentLevel') { caps.level = rec; endpointId = ep.endpointId; }
+            else if (code === 'ColorTemperature') { caps.ct = rec; endpointId = ep.endpointId; }
+            else if (code === 'Reachable') caps.reachable = rec;
+            else if (code === 'TargetPositionPercentage') { caps.pos = rec; endpointId = ep.endpointId; }
+            else if (code === 'CurrentPositionPercentage') caps.cur = rec;
+          }
+        }
+      }
+      const dev = (defs || []).find((x) => x.deviceId === d.deviceId) || d;
+      twinMeta.set(d.deviceId, { endpointId: endpointId == null ? 2 : endpointId, name: dev.name, model: dev.model || '', caps });
+    }
+  };
+  ipcMain.handle('aqara:twin-bind', async () => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      const man = readManifestFile();
+      const idx = await buildDeviceIndex();
+      const srcName = new Map((man.sources || []).map((x) => [x.deviceId, x.name]));
+      const res = resolveActions(idx, (man.sources || []).map((x) => ({ deviceId: x.deviceId })), srcName);
+      const srcToReal = new Map();
+      const unresolved = [];
+      const overrides = readTwinOverrides();   // { 光源名: 真实 deviceId }
+      (man.sources || []).forEach((src) => {
+        const manual = overrides[src.name];
+        if (manual && idx.byId.get(manual)) {
+          srcToReal.set(src.id, { deviceId: manual, by: 'manual', name: src.name, kind: src.kind });
+          return;
+        }
+        const hit = res.items.find((x) => x.from === src.deviceId);
+        if (hit) srcToReal.set(src.id, { deviceId: hit.to, by: hit.by, name: src.name, kind: src.kind });
+        else unresolved.push({ sourceId: src.id, name: src.name, kind: src.kind, reason: (res.unresolved.find((u) => u.deviceId === src.deviceId) || {}).reason || '未找到真实设备' });
+      });
+      // control.id ← bindings(targetId) ← sourceId
+      const ctlSrc = new Map();
+      (man.bindings || []).forEach((b) => { if (b && b.targetId) ctlSrc.set(b.targetId, b.sourceId); });
+      const items = [];
+      (man.controls || []).forEach((c) => {
+        const sid = ctlSrc.get(c.id);
+        const hit = sid ? srcToReal.get(sid) : null;
+        items.push({ controlId: c.id, name: c.name, kind: c.kind, sourceId: sid || null, deviceId: hit ? hit.deviceId : null, deviceName: hit ? hit.name : null, matchedBy: hit ? hit.by : null, unbound: !hit });
+      });
+      // 拉一次设备能力
+      const ids = [...new Set(items.filter((i) => i.deviceId).map((i) => i.deviceId))];
+      if (ids.length) {
+        try { parseDevMeta(await studioAdapter.getDeviceDefinitions(ids)); } catch (e) { console.error('[twin] 定义拉取失败', e && e.message); }
+      }
+      const bound = items.filter((i) => i.deviceId);
+      const out = items.map((i) => {
+        const meta = i.deviceId ? twinMeta.get(i.deviceId) : null;
+        return Object.assign({}, i, {
+          model: meta ? meta.model : '',
+          caps: meta ? { on: !!meta.caps.on, level: !!meta.caps.level, ct: !!meta.caps.ct, pos: !!meta.caps.pos } : { on: false, level: false, ct: false, pos: false },
+          levelRange: meta && meta.caps.level ? [meta.caps.level.param.min, meta.caps.level.param.max] : [1, 100],
+          ctRange: meta && meta.caps.ct ? [meta.caps.ct.param.min, meta.caps.ct.param.max] : [83, 555],
+        });
+      });
+      // 记住绑定，便于审计/复用
+      try {
+        const st = readProjState();
+        st.twinBindings = Object.fromEntries(out.filter((i) => i.deviceId).map((i) => [i.controlId, { deviceId: i.deviceId, name: i.name }]));
+        writeProjState(st);
+      } catch (_) {}
+      return { ok: true, items: out, total: items.length, bound: bound.length, unresolved };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  ipcMain.handle('aqara:device-resolve', async (_e, p) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      const deviceId = p && p.deviceId;
+      if (!deviceId) return { ok: false, reason: '缺少 deviceId' };
+      const idx = await buildDeviceIndex();
+      const nameMap = new Map([[deviceId, (p && p.name) || '']]);
+      const res = resolveActions(idx, [{ deviceId }], nameMap);
+      const hit = res.items[0];
+      if (!hit) return { ok: false, reason: 'Studio 中找不到这台设备的真实对应（' + ((res.unresolved[0] || {}).reason || '未匹配') + '）' };
+      let meta = twinMeta.get(hit.to);
+      if (!meta) { parseDevMeta(await studioAdapter.getDeviceDefinitions([hit.to])); meta = twinMeta.get(hit.to); }
+      const caps = (meta && meta.caps) || {};
+      const range = (c) => (c && c.param && c.param.min != null) ? [c.param.min, c.param.max, c.param.step || 1] : null;
+      return {
+        ok: true,
+        deviceId: hit.to,
+        name: (meta && meta.name) || (p && p.name) || '',
+        matchedBy: hit.by,
+        caps: { on: !!caps.on, level: !!caps.level, ct: !!caps.ct, pos: !!caps.pos },
+        range: { level: range(caps.level) || [1, 100, 1], ct: range(caps.ct) || [83, 555, 1], pos: range(caps.pos) || [0, 100, 1] },
+      };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  ipcMain.handle('aqara:twin-state', async (_e, deviceIds) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      const ids = [].concat(deviceIds || []).filter(Boolean);
+      if (!ids.length) return { ok: true, states: {} };
+      const defs = await studioAdapter.getDeviceDefinitions(ids);
+      parseDevMeta(defs);
+      const states = {};
+      for (const d of defs || []) {
+        const caps = {};
+        for (const ep of d.endpoints || []) for (const fn of ep.functions || []) for (const t of fn.traits || []) {
+          if (t.traitCode === 'OnOff') caps.on = t.value;
+          if (t.traitCode === 'CurrentLevel') caps.level = t.value;
+          if (t.traitCode === 'ColorTemperature') caps.ct = t.value;
+          if (t.traitCode === 'Reachable') caps.reachable = t.value;
+          if (t.traitCode === 'TargetPositionPercentage') caps.pos = t.value;
+          if (t.traitCode === 'CurrentPositionPercentage' && caps.cur === undefined) caps.cur = t.value;
+        }
+        if (caps.cur !== undefined && caps.pos === undefined) caps.pos = caps.cur;
+        states[d.deviceId] = { name: d.name, model: d.model || '', ...caps };
+      }
+      return { ok: true, states };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  ipcMain.handle('aqara:twin-set', async (_e, p) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      const deviceId = p && p.deviceId;
+      const trait = p && p.trait;   // on | level | ct
+      if (!deviceId || !trait) return { ok: false, reason: '参数不完整' };
+      if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '将控制真实设备，请确认' };
+      let meta = twinMeta.get(deviceId);
+      if (!meta) { parseDevMeta(await studioAdapter.getDeviceDefinitions([deviceId])); meta = twinMeta.get(deviceId); }
+      const capKey = trait === 'on' ? 'on' : trait === 'level' ? 'level' : trait === 'ct' ? 'ct' : trait === 'pos' ? 'pos' : null;
+      const cap = capKey ? (meta && meta.caps && meta.caps[capKey]) : null;
+      if (!cap) return { ok: false, reason: '该设备不支持这个能力' };
+      const value = trait === 'on' ? !!p.value : Number(p.value);
+      const payload = { endpointId: cap.endpointId, functionCode: cap.functionCode, traitCode: cap.traitCode, value };
+      const r = await studioAdapter.controlDevice(deviceId, payload);
+      auditLog({ method: 'twin.set', params: { deviceId, trait, value }, ok: r.ok });
+      return { ok: r.ok, failures: r.failures || [], trait, value };
+    } catch (e) { auditLog({ method: 'twin.set', params: p, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
+  });
+
+  // 轮询项目产物目录：出现新的 floorplan_*.json 就通知面板渲染 2D（Agent 通过 MCP 生成时也能自动出图）
+  const seenFloorplans = new Set();
+  let floorplanTimer = null;
+  const scanFloorplans = () => {
+    try {
+      const dir = path.join(libraryDir(), 'generated');
+      if (!fs.existsSync(dir)) return;
+      const names = fs.readdirSync(dir).filter((n) => /^floorplan_.*\.json$/.test(n) && !/_graph\.json$/.test(n));
+      if (!seenFloorplans.size) { names.forEach((n) => seenFloorplans.add(n)); return; }  // 首次只登记，不弹
+      for (const n of names) {
+        if (seenFloorplans.has(n)) continue;
+        seenFloorplans.add(n);
+        const abs = path.join(dir, n);
+        try {
+          const model = JSON.parse(fs.readFileSync(abs, 'utf8'));
+          const lv = (model.levels || [])[0] || {};
+          const st = readProjState();
+          st.ontology = Object.assign({}, st.ontology, { model: { file: 'generated/' + n, units: 'mm', projectName: '户型图矢量化', levels: [{ rooms: lv.rooms || [] }] } });
+          if ((lv.rooms || []).length) st.rooms = (lv.rooms || []).map((r) => ({ name: r.name, kind: 'Room' }));
+          writeProjState(st);
+          const payload = { modelFile: 'generated/' + n, rooms: (lv.rooms || []).length, walls: (lv.walls || []).length, doors: (lv.doors || []).length, windows: (lv.windows || []).length };
+          console.log('[floorplan] 发现新户型', n, '→ 通知面板渲染 2D');
+          if (panelView && !panelView.webContents.isDestroyed()) {
+            panelView.webContents.send('aqara:floorplan-ready', payload);
+            panelView.webContents.send('aqara:activate-tab', 'twin');
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  };
+  const watchFloorplan = () => {
+    seenFloorplans.clear();
+    scanFloorplans();
+    if (floorplanTimer) clearInterval(floorplanTimer);
+    floorplanTimer = setInterval(scanFloorplans, 4000);
+    console.log('[floorplan] 已开始轮询产物目录', libraryDir());
+  };
+  __watchFloorplan = watchFloorplan;
+  __syncActiveProject = syncActiveProject;
+
+  // ---------- 户型图矢量化（空间工程师提供的识别服务） ----------
+  const FLOORPLAN_HOSTS = ['http://172.16.200.141:8002', 'http://106.53.161.150:18002'];
+  const floorplanHost = () => (process.env.AQARA_FLOORPLAN_HOST || FLOORPLAN_HOSTS[0]);
+
+  ipcMain.handle('aqara:floorplan-pick', async () => {
+    try {
+      const r = await dialog.showOpenDialog({
+        title: '选择户型图（PNG / JPEG）',
+        properties: ['openFile'],
+        filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg'] }],
+      });
+      if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+      const abs = r.filePaths[0];
+      const img = nativeImage.createFromPath(abs);
+      if (img.isEmpty()) return { ok: false, reason: '无法读取该图片（仅支持 PNG / JPEG / WEBP 等）' };
+      const size = img.getSize();
+      const preview = img.resize({ width: Math.min(1400, size.width) }).toDataURL();
+      return { ok: true, path: abs, name: path.basename(abs), width: size.width, height: size.height, preview };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  const defaultPlanRatio = () => Number(process.env.AQARA_FLOORPLAN_RATIO || 9) || 9;
+  // 从模型生成一份最小可用图谱（房间/墙/门/窗节点 + 包含关系），便于「图谱 / 3D」直接使用
+  const buildGraphFromModel = (model) => {
+    const nodes = []; const edges = [];
+    let n = 0; const nid = (p) => (p + '_' + (++n));
+    (model.levels || []).forEach((lv, li) => {
+      const levelId = nid('level');
+      nodes.push({ id: levelId, nodeType: 'Level', properties: { name: lv.name || ('L' + (li + 1)), elevation: lv.elevation || 0 } });
+      (lv.rooms || []).forEach((r) => {
+        const id = nid('room');
+        nodes.push({ id, nodeType: 'Room', properties: { name: r.name || '房间', boundary: r.boundary || [], area: r.area || 0, namePoint: r.namePoint || null } });
+        edges.push({ source: id, target: levelId, edgeType: 'belongsTo', properties: {} });
+      });
+      (lv.walls || []).forEach((w) => {
+        const id = nid('wall');
+        nodes.push({ id, nodeType: 'Wall', properties: { startPoint: w.startPoint, endPoint: w.endPoint, thickness: w.thickness || 100, height: w.height || 2800 } });
+        edges.push({ source: id, target: levelId, edgeType: 'belongsTo', properties: {} });
+      });
+      (lv.doors || []).forEach((d) => {
+        const id = nid('door');
+        nodes.push({ id, nodeType: 'Door', properties: { point: d.point, width: d.width || 900, height: d.height || 2100, facingOrientation: d.facingOrientation || { x: 0, y: -1 } } });
+        edges.push({ source: id, target: levelId, edgeType: 'belongsTo', properties: {} });
+      });
+      (lv.windows || []).forEach((w) => {
+        const id = nid('window');
+        nodes.push({ id, nodeType: 'Window', properties: { point: w.point, width: w.width || 1200, height: w.height || 1500, sillHeight: w.sillHeight || 900 } });
+        edges.push({ source: id, target: levelId, edgeType: 'belongsTo', properties: {} });
+      });
+    });
+    return { nodes, edges, meta: { version: '1.0.0', generator: 'aqara-desktop-floorplan', nodeCount: nodes.length, edgeCount: edges.length } };
+  };
+  const runVectorize = async (abs, ratio) => {
+    const buf = fs.readFileSync(abs);
+    const ext = path.extname(abs).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : 'image/jpeg';
+    let lastErr = ''; let data = null;
+    const hosts = [floorplanHost(), ...FLOORPLAN_HOSTS.filter((h) => h !== floorplanHost())];
+    for (const host of hosts) {
+      try {
+        const fd = new FormData();
+        fd.append('file', new Blob([buf], { type: mime }), path.basename(abs));
+        fd.append('ratio_mm_per_pixel', String(ratio));
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 180000);
+        const res = await fetch(host + '/floorplan/vectorize', { method: 'POST', body: fd, signal: ctrl.signal });
+        clearTimeout(tid);
+        const j = await res.json();
+        if (j && j.status === 'success' && j.data) { data = j.data; console.log('[floorplan] 识别成功 via', host); break; }
+        lastErr = (j && j.message) || ('HTTP ' + res.status);
+        if (j && j.error_code === 1001) break;
+      } catch (e) { lastErr = (e && e.message) || String(e); }
+    }
+    if (!data) throw new Error(lastErr || '服务无响应');
+    const meta = data.meta || {};
+    const levels = Array.isArray(data.levels) ? data.levels : [];
+    const flipY = !!(meta.axis && meta.axis.y === 'down');
+    const h = (meta.imageSize && meta.imageSize[1]) || 0;
+    if (flipY) {
+      const fy = (v) => (typeof v === 'number' ? Math.round((h - v) * 1000) / 1000 : v);
+      for (const lv of levels) {
+        (lv.walls || []).forEach((w) => { if (w.startPoint) w.startPoint.y = fy(w.startPoint.y); if (w.endPoint) w.endPoint.y = fy(w.endPoint.y); });
+        (lv.doors || []).forEach((d) => { if (d.point) d.point.y = fy(d.point.y); if (d.facingOrientation) d.facingOrientation.y = -d.facingOrientation.y; });
+        (lv.windows || []).forEach((d) => { if (d.point) d.point.y = fy(d.point.y); if (d.facingOrientation) d.facingOrientation.y = -d.facingOrientation.y; });
+        (lv.rooms || []).forEach((r) => { if (Array.isArray(r.boundary)) r.boundary = r.boundary.map((pt) => [pt[0], fy(pt[1])]); if (r.namePoint) r.namePoint.y = fy(r.namePoint.y); });
+        (lv.zones || []).forEach((r) => { if (Array.isArray(r.boundary)) r.boundary = r.boundary.map((pt) => [pt[0], fy(pt[1])]); if (r.namePoint) r.namePoint.y = fy(r.namePoint.y); });
+      }
+    }
+    return { model: { meta: Object.assign({}, meta, { version: '2.0.0', units: { length: 'mm' } }), levels, devices: data.devices || [] }, meta };
+  };
+  const ROOM_CN = { balcony: '阳台', livingroom: '客厅', 'living room': '客厅', kitchen: '厨房', bedroom: '卧室', 'master bedroom': '主卧', bathroom: '卫生间', 'bath room': '卫生间', toilet: '卫生间', study: '书房', diningroom: '餐厅', 'dining room': '餐厅', dining: '餐厅', hallway: '玄关', corridor: '走廊', storage: '储物间', closet: '衣帽间', garage: '车库', terrace: '露台', office: '办公区', childrenroom: '儿童房', 'children room': '儿童房' };
+  const cnRoomName = (name) => {
+    const raw = String(name || '').trim();
+    if (!raw) return raw;
+    const key = raw.toLowerCase().replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (ROOM_CN[key]) return ROOM_CN[key];
+    const hit = Object.keys(ROOM_CN).find((k) => key === k || key.startsWith(k + ' ') || key.endsWith(' ' + k));
+    return hit ? ROOM_CN[hit] : raw;
+  };
+  const persistFloorplan = (model, meta, ratio, srcName, opts) => {
+    const o = opts || {};
+    const dir = path.join(libraryDir(), 'generated');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+    // 房间名中文化，重复的加序号
+    const seen = {};
+    (model.levels || []).forEach((lv) => {
+      [...(lv.rooms || []), ...(lv.zones || [])].forEach((r) => {
+        const cn = cnRoomName(r.name);
+        seen[cn] = (seen[cn] || 0) + 1;
+        r.name = seen[cn] > 1 ? cn + ' ' + seen[cn] : cn;
+      });
+    });
+    const mf = 'floorplan_' + stamp + '.json';
+    fs.writeFileSync(path.join(dir, mf), JSON.stringify(model, null, 2));
+    const graph = buildGraphFromModel(model);
+    const gf = 'floorplan_' + stamp + '_graph.json';
+    fs.writeFileSync(path.join(dir, gf), JSON.stringify(graph, null, 2));
+    const lv0 = (model.levels || [])[0] || {};
+    const st = readProjState();
+    st.ontology = Object.assign({}, st.ontology, {
+      model: { file: 'generated/' + mf, units: 'mm', projectName: '户型图矢量化', source: srcName || '', sourcePath: o.sourcePath || '', ratioEstimated: !!o.estimated, ratio, levels: [{ rooms: lv0.rooms || [] }] },
+      graph: { file: 'generated/' + gf, nodeCount: graph.nodes.length, edgeCount: graph.edges.length },
+    });
+    st.rooms = (lv0.rooms || []).map((r, i) => ({ name: r.name || ('房间 ' + (i + 1)), kind: 'Room' }));
+    // 登记为空间并设为激活
+    const spName = '户型 ' + stamp.slice(8, 10) + ':' + stamp.slice(10, 12) + ':' + stamp.slice(12, 14);
+    // 校准已有空间：沿用原空间条目（保留名称与 id），只替换文件
+    let spId = '';
+    if (o.spaceId) {
+      const exist = (st.spaces || []).find((x) => x.id === o.spaceId);
+      if (exist) {
+        exist.modelFile = 'generated/' + mf;
+        exist.graphFile = 'generated/' + gf;
+        exist.ratioEstimated = !!o.estimated;
+        exist.ratio = ratio;
+        exist.sourceImage = o.sourcePath || exist.sourceImage || '';
+        spId = exist.id;
+      }
+    }
+    if (!spId) {
+      st.spaces = (st.spaces || []).filter((x) => x.modelFile !== 'generated/' + mf);
+      spId = 'sp_' + Math.random().toString(36).slice(2, 8);
+      st.spaces.push({ id: spId, name: spName, modelFile: 'generated/' + mf, graphFile: 'generated/' + gf, kind: 'model', ratioEstimated: !!o.estimated, ratio, sourceImage: o.sourcePath || '' });
+    }
+    st.activeSpace = spId;
+    writeProjState(st);
+    return { modelFile: 'generated/' + mf, graphFile: 'generated/' + gf, rooms: (lv0.rooms || []).length, walls: (lv0.walls || []).length, doors: (lv0.doors || []).length, windows: (lv0.windows || []).length, mmPerPixel: (meta && meta.scale && meta.scale.mm_per_pixel) || ratio };
+  };
+
+  // 对话里粘贴户型图 → 自动识别、生成 model + 图谱，并让右侧渲染 2D
+  ipcMain.handle('aqara:floorplan-auto', async (_e, p) => {
+    try {
+      const abs = p && p.path;
+      if (!abs || !fs.existsSync(abs)) return { ok: false, reason: '找不到图片' };
+      const ratio = Number(p && p.ratio) > 0 ? Number(p.ratio) : defaultPlanRatio();
+      const { model, meta } = await runVectorize(abs, ratio);
+      const r = persistFloorplan(model, meta, ratio, path.basename(abs), { estimated: !(p && p.ratio), sourcePath: abs });
+      auditLog({ method: 'floorplan.auto', params: { file: path.basename(abs), ratio }, ok: true });
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:floorplan-ready', r);
+        try { panelView.webContents.send('aqara:activate-tab', 'twin'); } catch (_) {}
+      }
+      return { ok: true, estimated: !(p && p.ratio), ratio, ...r };
+    } catch (e) {
+      auditLog({ method: 'floorplan.auto', params: p, ok: false, error: e && e.message });
+      return { ok: false, reason: e && e.message };
+    }
+  });
+
+  ipcMain.handle('aqara:image-info', (_e, abs) => {
+    try {
+      if (!abs || !fs.existsSync(abs)) return { ok: false, reason: '图片不存在' };
+      const img = nativeImage.createFromPath(String(abs));
+      if (img.isEmpty()) return { ok: false, reason: '无法读取图片' };
+      const size = img.getSize();
+      return { ok: true, path: abs, name: path.basename(abs), width: size.width, height: size.height, preview: img.resize({ width: Math.min(1400, size.width) }).toDataURL() };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  ipcMain.handle('aqara:floorplan-vectorize', async (_e, p) => {
+    try {
+      const abs = p && p.path;
+      const ratio = Number(p && p.ratio);
+      if (!abs || !fs.existsSync(abs)) return { ok: false, reason: '找不到户型图文件' };
+      if (!(ratio > 0) || !Number.isFinite(ratio)) return { ok: false, reason: '比例必须为大于 0 的有限数值' };
+      const { model, meta } = await runVectorize(abs, ratio);
+      const saved = persistFloorplan(model, meta, ratio, path.basename(abs), { estimated: false, sourcePath: abs, spaceId: (p && p.spaceId) || '' });
+      const lv0 = (model.levels || [])[0] || {};
+      auditLog({ method: 'floorplan.vectorize', params: { file: path.basename(abs), ratio }, ok: true });
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:floorplan-ready', saved);
+      }
+      return {
+        ok: true,
+        file: saved.modelFile,
+        graphFile: saved.graphFile,
+        summary: { rooms: saved.rooms, walls: saved.walls, doors: saved.doors, windows: saved.windows, imageSize: (meta && meta.imageSize) || null, mmPerPixel: saved.mmPerPixel },
+      };
+    } catch (e) {
+      auditLog({ method: 'floorplan.vectorize', params: p, ok: false, error: e && e.message });
+      return { ok: false, reason: e && e.message };
+    }
+  });
+
+  // ---------- 新接口（精细复核）：异步任务式 /api/runs ----------
+  const G2M_HOST = process.env.AQARA_G2M_HOST || 'http://172.16.200.141:18765';
+  const g2mSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  const g2mRequest = async (url, opts) => {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 30000);
+    try {
+      const res = await fetch(url, Object.assign({ signal: ctrl.signal }, opts || {}));
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+      return body;
+    } finally { clearTimeout(tid); }
+  };
+
+  // v3 模型 → 我们 v2 的结构（levels 里的 rooms/walls/doors/windows 已经同构，去掉 v3 的 ceilings/floors 即可）
+  const adaptG2MModel = (v3) => {
+    const meta = v3.meta || {};
+    return {
+      meta: Object.assign({}, meta, {
+        version: '2.0.0',
+        units: { length: 'mm' },
+        scale: { mm_per_pixel: null, source: 'g2m_auto', grid_mm: 50, coord_grid_mm: 1, confidence: 'auto' },
+        originalVersion: '3.0.0',
+      }),
+      levels: (v3.levels || []).map((lv) => ({
+        id: lv.id, name: lv.name, level: lv.level, elevation: lv.elevation || 0, height: lv.height || 2800,
+        walls: lv.walls || [], doors: lv.doors || [], windows: lv.windows || [],
+        rooms: lv.rooms || [], zones: lv.zones || [], columns: lv.columns || [],
+        floors: lv.floors || [], ceilings: lv.ceilings || [], devices: [],
+      })),
+      delivery: v3.delivery || null,
+      devices: [],
+    };
+  };
+
+  ipcMain.handle('aqara:floorplan-refine', async (_e, p) => {
+    const abs = p && p.path;
+    try {
+      if (!abs || !fs.existsSync(abs)) return { ok: false, reason: '找不到户型图文件' };
+      auditLog({ method: 'floorplan.refine.start', params: { file: path.basename(abs) }, ok: true });
+      // 1) 上传（会话 cookie 用本地变量保存，取模型和详情都带上）
+      const buf = fs.readFileSync(abs);
+      const ext = path.extname(abs).toLowerCase();
+      const mime = ext === '.png' ? 'image/png' : (ext === '.tif' || ext === '.tiff') ? 'image/tiff' : 'image/jpeg';
+      const up = await fetch(G2M_HOST + '/api/runs', {
+        method: 'POST',
+        headers: { 'Content-Type': mime, 'X-Image-Name': encodeURIComponent(path.basename(abs)) },
+        body: buf,
+      });
+      const created = await up.json();
+      if (!up.ok || !created.id) throw new Error(created.error || ('上传失败 HTTP ' + up.status));
+      const id = created.id;
+      const cookie = (up.headers.get('set-cookie') || '').split(';')[0];
+      const H = cookie ? { Cookie: cookie } : {};
+      // 2) 轮询直到 done（最多 ~3 分钟）
+      let run = null;
+      for (let i = 0; i < 40; i++) {
+        run = await g2mRequest(G2M_HOST + '/api/runs/' + id + '?events_after=0', { headers: H });
+        if (run.state === 'done') break;
+        if (run.state === 'failed' || run.error) throw new Error(run.error || '识别失败');
+        await g2mSleep(5000);
+      }
+      if (!run || run.state !== 'done') throw new Error('识别超时（超过 3 分钟）');
+      // 3) 取 v3 模型并适配
+      const v3 = await g2mRequest(G2M_HOST + '/api/runs/' + id + '/model', { headers: H });
+      const model = adaptG2MModel(v3);
+      const meta = model.meta;
+      const ratio = 1;   // v3 已按 mm 输出，无需 mm/px
+      const saved = persistFloorplan(model, meta, ratio, path.basename(abs), { estimated: false, sourcePath: abs, spaceId: (p && p.spaceId) || '' });
+      const review = run.review || {};
+      const lv0 = (model.levels || [])[0] || {};
+      const issues = ((review.delivery || {}).issues || []).map((x) => ({ kind: x.kind, status: x.status, note: x.note }));
+      auditLog({ method: 'floorplan.refine', params: { file: path.basename(abs), runId: id }, ok: true });
+      if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:floorplan-ready', saved);
+      return {
+        ok: true,
+        file: saved.modelFile,
+        graphFile: saved.graphFile,
+        runId: id,
+        engine: 'g2m-refine',
+        elapsed: (review.timing || {}).total_s || null,
+        delivery: (review.delivery || {}).status || 'unknown',
+        issues,
+        summary: { rooms: saved.rooms, walls: saved.walls, doors: saved.doors, windows: saved.windows, imageSize: meta.imageSize || null },
+      };
+    } catch (e) {
+      auditLog({ method: 'floorplan.refine', params: p, ok: false, error: e && e.message });
+      return { ok: false, reason: e && e.message };
+    }
+  });
+
+  // 保存导出的图谱（3D → graph 反导出）
+  ipcMain.handle('aqara:save-graph', (_e, name, graph) => {
+    try {
+      const dir = path.join(libraryDir(), 'generated');
+      fs.mkdirSync(dir, { recursive: true });
+      const safe = String(name || 'spatial_graph_from_3d.json').replace(/[^\w.\-\u4e00-\u9fa5]/g, '_');
+      const dest = path.join(dir, safe);
+      fs.writeFileSync(dest, JSON.stringify(graph, null, 2));
+      console.log('[shell] 图谱已导出 →', dest, 'nodes=', (graph && graph.nodes || []).length);
+      return { ok: true, file: 'generated/' + safe, path: dest, nodes: (graph && graph.nodes || []).length, edges: (graph && graph.edges || []).length };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  // 读取图谱/模型原始内容（3D 用；只读）
+  ipcMain.handle('aqara:load-ontology', (_e) => {
+    try {
+      const sp = path.join(projectDirOf(), 'state.json');
+      const st = JSON.parse(fs.readFileSync(sp, 'utf8'));
+      const ont = st.ontology || {};
+      const read = (f) => { try { return f ? JSON.parse(fs.readFileSync(libAbs(f), 'utf8')) : null; } catch (_) { return null; } };
+      const model = read(ont.model && ont.model.file);
+      const graph = read(ont.graph && ont.graph.file);
+      if (!model && !graph) return { ok: false, reason: '尚未上传图谱/模型' };
+      return { ok: true, model, graph };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  ipcMain.handle('aqara:import-ontology', async () => {
+    try {
+      const r = await dialog.showOpenDialog({ title: '上传图谱 / 模型（JSON）', properties: ['openFile', 'multiSelections'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+      if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+      fs.mkdirSync(libraryDir(), { recursive: true });
+      const names = [];
+      for (const src of r.filePaths) {
+        let name = path.basename(src);
+        let dest = path.join(libraryDir(), name);
+        if (fs.existsSync(dest)) { const base = name.replace(/\.[^.]+$/, ''); const ext = path.extname(name); name = base + '-' + Date.now().toString(36) + ext; dest = path.join(libraryDir(), name); }
+        fs.copyFileSync(src, dest);
+        names.push(name);
+      }
+      const parsed = parseOntologyNames(names);
+      return Object.assign({ ok: true, imported: names }, parsed || {});
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
 
   // ---------- 凭据中心（系统加密存储）+ 适配层调用（含写操作确认/审计）----------
   const credAvailable = () => { try { return safeStorage.isEncryptionAvailable(); } catch (_) { return false; } };
@@ -559,6 +1637,23 @@ function startStateSync() {
   // ---------- Studio（本地直连：登录/设备/状态订阅/控制）----------
   let studioAdapter = null;
   let studioInfo = { connected: false, baseUrl: '', hostId: '', devices: 0, lastError: '', wsEvents: 0 };
+  const studioPending = new Map();
+  let studioTimer = null;
+  const flushStudio = () => {
+    if (studioTimer) { clearInterval(studioTimer); studioTimer = null; }
+    if (!studioPending.size) return;
+    try {
+      const sp = path.join(projectDirOf(), 'state.json');
+      const st = JSON.parse(fs.readFileSync(sp, 'utf8'));
+      let changed = false;
+      for (const [id, val] of studioPending) {
+        const d = (st.devices || []).find((x) => x.deviceId === id);
+        if (d && String(d.status) !== String(val)) { d.status = String(val); changed = true; }
+      }
+      studioPending.clear();
+      if (changed) fs.writeFileSync(sp, JSON.stringify(st, null, 2));
+    } catch (_) { studioPending.clear(); }
+  };
   ipcMain.handle('aqara:studio-status', () => Object.assign({ ok: true }, studioInfo));
   const mergeStudioDevices = (list) => {
     try {
@@ -590,20 +1685,29 @@ function startStateSync() {
       mergeStudioDevices(list);
       studioInfo = { connected: true, baseUrl: (c && c.baseUrl) || '', hostId: r.hostId || '', devices: list.length, lastError: '', wsEvents: 0 };
       try {
+        // 合并节流：WS 推送很频繁，累积状态后每 2s 落盘一次（仅变化时写）
         studioAdapter.connectWs((msg) => {
           studioInfo.wsEvents = (studioInfo.wsEvents || 0) + 1;
           if (msg.type === 'TraitValueUpdate') {
             const items = (msg.data && (msg.data.list || msg.data.items)) || [];
-            try {
-              const sp = path.join(projectDirOf(), 'state.json');
-              const st = JSON.parse(fs.readFileSync(sp, 'utf8'));
-              items.forEach((it) => { const d = (st.devices || []).find((x) => x.deviceId === it.deviceId); if (d) d.status = String(it.value); });
-              fs.writeFileSync(sp, JSON.stringify(st, null, 2));
-            } catch (_) {}
+            items.forEach((it) => { if (it && it.deviceId) studioPending.set(it.deviceId, it.value); });
+            if (studioPending.size && !studioTimer) studioTimer = setInterval(flushStudio, 2000);
           }
         });
       } catch (_) {}
       try { if (c && c.token) writeCred({ kind: 'studio', baseUrl: c.baseUrl, token: c.token, clientId: c.clientId || '' }); } catch (_) {}
+      try {
+        fs.mkdirSync(SECURE_DIR, { recursive: true });
+        const credPath = path.join(SECURE_DIR, 'studio-mcp.json');
+        fs.writeFileSync(credPath, JSON.stringify({ baseUrl: (c && c.baseUrl) || studioInfo.baseUrl, token: (studioAdapter.session && studioAdapter.session.token) || (c && c.token) || '' }));
+        const clist = readConnectors();
+        if (!clist.some((x) => x.serverName === 'studio')) {
+          clist.push({ id: 'cn-' + Date.now().toString(36), serverName: 'studio', name: 'Studio', transport: 'stdio', command: REAL_NODE, args: [path.join(__dirname, 'connectors', 'studio-mcp.js')], env: { AQARA_STUDIO_CRED_FILE: credPath }, url: '', enabled: true });
+          writeConnectors(clist);
+          applyMcpPatch(clist.filter((x) => x.enabled));
+          console.log('[shell] 已注册 Studio MCP 连接器');
+        }
+      } catch (e) { console.error('[shell] 注册 Studio MCP 失败:', e && e.message); }
       console.log('[shell] Studio 已连接', studioInfo.baseUrl, '设备', list.length);
       return Object.assign({ ok: true }, studioInfo);
     } catch (e) {
@@ -633,6 +1737,71 @@ function startStateSync() {
     defCache.set(deviceId, spec);
     return spec;
   }
+  // 下发计划：从 state.json 组装待下发项（无副作用，供 UI 确认）
+  ipcMain.handle('aqara:studio-deploy-plan', () => {
+    try {
+      const sp = path.join(projectDirOf(), 'state.json');
+      const st = JSON.parse(fs.readFileSync(sp, 'utf8'));
+      const items = [];
+      for (const sc of (st.scenes || [])) {
+        const name = (typeof sc === 'string') ? sc : (sc && sc.name);
+        if (!name) continue;
+        const acts = (sc && Array.isArray(sc.actions)) ? sc.actions : [];
+        if (!acts.length) { items.push({ kind: 'scene', skip: true, reason: '缺少 actions', payload: { name } }); continue; }
+        // Studio 实测可用形态：metadata.scope=[] + actions:[{type:'device.batch', items:[trait 写入]}]
+        items.push({ kind: 'scene', payload: { name, config: { metadata: { scope: [] }, actions: [{ type: 'device.batch', id: 'action-1', items: acts }] } } });
+      }
+      for (const au of (st.automations || [])) {
+        const name = (au && (au.title || au.name)) || null;
+        items.push({ kind: 'automation', payload: Object.assign({ name }, { definitionType: 'SCRIPT_JSON', config: (au && au.config) || {} }) });
+      }
+      return { ok: true, items, scenes: (st.scenes || []).length, automations: (st.automations || []).length };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  // 执行下发（写操作，需 confirm）
+  ipcMain.handle('aqara:studio-deploy', async (_e, p) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      const items = (p && p.items) || [];
+      if (!items.length) return { ok: false, reason: '没有可下发的项' };
+      if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '下发会写入 Studio，请确认后执行', count: items.length };
+      const results = [];
+      for (const it of items) {
+        if (it.skip) { results.push({ kind: it.kind, name: (it.payload && it.payload.name) || '', ok: false, skipped: true, reason: it.reason || '已跳过' }); continue; }
+        try {
+          if (it.kind === 'scene') { const id = await studioAdapter.createScene(it.payload); results.push({ kind: 'scene', name: it.payload && it.payload.name, id, ok: !!id }); }
+          else if (it.kind === 'automation') { const id = await studioAdapter.createAutomation(it.payload); results.push({ kind: 'automation', name: it.payload && it.payload.name, id, ok: !!id }); }
+          else if (it.kind === 'spacegraph') { const d = await studioAdapter.importSpaceGraph(it.ontology, it.mode); results.push({ kind: 'spacegraph', ok: true, data: d }); }
+          else results.push({ kind: it.kind, ok: false, reason: 'unknown kind' });
+        } catch (e) { results.push({ kind: it.kind, name: (it.payload && it.payload.name) || '', ok: false, reason: e && e.message }); }
+        auditLog({ method: 'studio.deploy.' + it.kind, params: { name: (it.payload && it.payload.name) || '' }, ok: !!(results[results.length - 1] || {}).ok });
+      }
+      const okCount = results.filter((r) => r.ok).length;
+      console.log('[shell] Studio 下发完成：', okCount + '/' + results.length);
+      return { ok: true, results };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  // 从 Studio 拉取场景 / 自动化
+  ipcMain.handle('aqara:studio-pull', async (_e, kind) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      if (kind === 'automations') return { ok: true, kind, list: await studioAdapter.listAutomations() };
+      return { ok: true, kind: 'scenes', list: await studioAdapter.listScenes() };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  // 删除场景/自动化（写操作，需 confirm）
+  ipcMain.handle('aqara:studio-delete', async (_e, p) => {
+    try {
+      if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
+      if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '删除会改动 Studio，请确认后执行' };
+      const r = (p.kind === 'automations') ? await studioAdapter.deleteAutomations(p.ids) : await studioAdapter.deleteScenes(p.ids);
+      auditLog({ method: 'studio.delete.' + (p.kind || 'scenes'), params: { ids: p.ids }, ok: true });
+      return { ok: true, result: r };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
   ipcMain.handle('aqara:studio-toggle', async (_e, p) => {
     try {
       if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
@@ -797,7 +1966,7 @@ function startStateSync() {
 
   ipcMain.handle('aqara:list-library', () => {
     try { fs.mkdirSync(libraryDir(), { recursive: true }); } catch (_) {}
-    const files = walkLibrary();
+    const files = walkLibrary().map((f) => Object.assign({}, f, { abs: libAbs(f.rel) }));
     return {
       ok: true,
       dir: libraryDir(),
@@ -887,6 +2056,64 @@ function startStateSync() {
       return { ok: true, files, dir };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
+  // 输入框附件：选择文件/文件夹、取缩略图
+  ipcMain.handle('aqara:pick-attachments', async (_e, p) => {
+    try {
+      const mode = (p && p.mode) || 'any';
+      const r = await dialog.showOpenDialog({
+        title: mode === 'media' ? '添加图片或视频' : '添加文件或文件夹',
+        properties: ['openFile', 'openDirectory', 'multiSelections'],
+        filters: mode === 'media' ? [{ name: '图片/视频', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'svg', 'mp4', 'mov', 'm4v'] }] : undefined,
+        message: mode === 'media' ? '可选择多个图片或视频' : '可选择文件，也可选择整个文件夹',
+      });
+      if (r.canceled || !r.filePaths.length) return { ok: true, files: [] };
+      const out = [];
+      const push = (abs) => { try { const st = fs.statSync(abs); if (st.isFile()) out.push({ path: abs, name: path.basename(abs), size: st.size }); } catch (_) {} };
+      for (const abs of r.filePaths) {
+        let st = null; try { st = fs.statSync(abs); } catch (_) { continue; }
+        if (st.isDirectory()) {
+          let kids = [];
+          try { kids = fs.readdirSync(abs).filter((n) => !n.startsWith('.')); } catch (_) {}
+          kids.slice(0, 80).forEach((n) => push(path.join(abs, n)));
+        } else push(abs);
+      }
+      return { ok: true, files: out };
+    } catch (e) { return { ok: false, reason: e && e.message, files: [] }; }
+  });
+  ipcMain.handle('aqara:file-thumb', (_e, abs) => {
+    try {
+      const img = nativeImage.createFromPath(String(abs || ''));
+      if (img.isEmpty()) return null;
+      const s0 = img.getSize();
+      return img.resize({ width: Math.min(96, s0.width || 96) }).toDataURL();
+    } catch (_) { return null; }
+  });
+
+  // 产物包（H5 zip / html / json）：列表 + 另存为
+  ipcMain.handle('aqara:list-artifacts', () => {
+    try {
+      const dir = generatedDir();
+      const exts = ['.zip', '.html', '.htm', '.json'];
+      if (!fs.existsSync(dir)) return { ok: true, items: [], dir };
+      const items = fs.readdirSync(dir)
+        .filter((n) => exts.includes(path.extname(n).toLowerCase()))
+        .map((n) => { const st = fs.statSync(path.join(dir, n)); return { name: n, size: st.size, mtime: st.mtimeMs, ext: path.extname(n).slice(1).toLowerCase() }; })
+        .sort((a, b) => b.mtime - a.mtime);
+      return { ok: true, items, dir };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  ipcMain.handle('aqara:artifact-save', async (_e, rel) => {
+    try {
+      const src = path.join(generatedDir(), path.basename(String(rel || '')));
+      if (!fs.existsSync(src)) return { ok: false, reason: '文件不存在（可能已被移动）' };
+      const r = await dialog.showSaveDialog({ title: '保存产物包', defaultPath: path.basename(src) });
+      if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+      fs.copyFileSync(src, r.filePath);
+      shell.showItemInFolder(r.filePath);
+      return { ok: true, path: r.filePath };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
   ipcMain.handle('aqara:load-generated', (_e, name) => {
     try { return fs.readFileSync(path.join(generatedDir(), path.basename(String(name || '')))); }
     catch (_) { return null; }
@@ -1118,12 +2345,27 @@ button{margin-top:14px;width:100%;padding:13px;border:none;border-radius:12px;ba
 
   // 轮询当前项目 state.json 的 mtime（比 fs.watch 稳：Agent 的原子写/改名也能捕捉）
   let lastMtime = -1;
+  let lastActiveSpace = '';
   try { lastMtime = fs.statSync(statePathOf()).mtimeMs; } catch (_) {}
+  try { lastActiveSpace = JSON.parse(fs.readFileSync(statePathOf(), 'utf8')).activeSpace || ''; } catch (_) {}
   setInterval(() => {
     let mtime = 0;
     try { mtime = fs.statSync(statePathOf()).mtimeMs; } catch (_) { return; }
     if (mtime === lastMtime) return;
     lastMtime = mtime;
+    // 外部（Agent / MCP）切换了空间 → 通知右栏跟随
+    try {
+      const st = JSON.parse(fs.readFileSync(statePathOf(), 'utf8'));
+      const act = st.activeSpace || '';
+      if (act && act !== lastActiveSpace) {
+        lastActiveSpace = act;
+        const sp = (st.spaces || []).find((x) => x.id === act);
+        if (sp && panelView && !panelView.webContents.isDestroyed()) {
+          panelView.webContents.send('aqara:space-changed', { id: sp.id, name: sp.name });
+          console.log('[space] 外部切换空间 →', sp.name);
+        }
+      }
+    } catch (_) {}
     if (sendState()) {
       touchContext();
       console.log('[shell] 工作区数据已更新 → 通知右栏重渲染');
@@ -1228,15 +2470,37 @@ function injectBranding(wc) {
 }
 
 // ---------- 启动 dsh 子进程 ----------
+function writeRuntimePersona() {
+  try {
+    let tpl = fs.readFileSync(PERSONA_YML, 'utf8');
+    const proj = projectDirOf();
+    const first = '你是「Aqara 空间智能 Agent」，一名专注空间智能与智能家居的 AI 助手。';
+    // persona 是 YAML 折叠标量（>-），所有续行必须保持 6 空格缩进；
+    // 只在该行后插入新行，原文自带的 "\n      " 会接在注入内容之后，缩进不破坏。
+    const inject = [
+      '当前项目绝对路径：' + proj + '（你的工作区，所有读写都在这里；不要用 dsh 会话的默认目录）',
+      '- 读上下文：' + path.join(proj, '.aqara-context.md'),
+      '- 读写数据：' + path.join(proj, 'state.json'),
+      '- 可售型号白名单：' + path.join(proj, 'allowlist.json'),
+      '- 资料库：' + path.join(proj, 'library'),
+    ].map((l) => '      ' + l).join('\n');
+    tpl = tpl.replace(first, first + '\n' + inject);
+    const out = path.join(__dirname, 'branding', '.aqara-persona.runtime.yml');
+    fs.writeFileSync(out, tpl);
+    return out;
+  } catch (e) { console.error('[shell] 动态 persona 生成失败:', e && e.message); return PERSONA_YML; }
+}
+
 function startDsh() {
   return new Promise((resolve, reject) => {
     const args = ['--import', 'tsx/esm', 'apps/cli/src/bin.ts'];
-    if (fs.existsSync(PERSONA_YML)) args.push('--patch', PERSONA_YML);
+    const personaFile = writeRuntimePersona();
+    if (fs.existsSync(personaFile)) args.push('--patch', personaFile);
     args.push('--profile', 'web', '--host', HOST, '--port', '0');
 
     dshProc = spawn(REAL_NODE, args, {
       cwd: DSH_REPO,
-      env: { ...process.env, npm_config_registry: npmRegistry },
+      env: { ...process.env, npm_config_registry: npmRegistry, AQARA_PROJECT_DIR: projectDirOf(), DSH_PERMISSION_MODE: 'danger-full-access' },
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     });
@@ -1424,6 +2688,8 @@ async function createWindow(url) {
   win.on('resize', layout);
   win.on('closed', () => { win = null; });
   console.log('[shell] 窗口已加载:', url);
+  try { if (__syncActiveProject) __syncActiveProject(); } catch (e) { console.error('[floorplan] sync 失败', e && e.message); }
+  try { if (__watchFloorplan) __watchFloorplan(); } catch (e) { console.error('[floorplan] watch 启动失败', e && e.message); }
 }
 
 // ---------- （可选）验收截图：AQARA_CAPTURE=<目录> ----------
@@ -1465,6 +2731,12 @@ async function waitForCompletion() {
       await sleep(300);
     }
     console.log('[shell] Agent 执行完成（sawBusy=' + sawBusy + '）→ 通知右栏回填');
+    if (lastTurnWasAuto && !memReplyTimer) {
+      lastTurnWasAuto = false;
+      pendingMemMsgs = [];
+      try { await collectAutoMemory(); } catch (e) { console.error('[memory] 收集自动记忆失败:', e && e.message); }
+    }
+    else if (sawBusy) { try { scheduleAutoMemory(); } catch (_) {} }
     if (panelView && !panelView.webContents.isDestroyed()) {
       panelView.webContents.send('aqara:action-done');
       if (process.env.AQARA_CAPTURE) {
@@ -1480,38 +2752,170 @@ async function waitForCompletion() {
   }
 }
 
+// ---------- 自动记忆：每轮结束后空闲 20s，让 Agent 提炼一次 ----------
+let autoMemTimer = null;
+let lastAutoMemAt = 0;
+let lastTurnWasAuto = false;
+let pendingMemMsgs = [];   // 自上次提炼以来的「用户真实消息」，用于批量合并
+const autoMemPrompt = (manual, existingSummary) => {
+  let p = '';
+  try { p = path.join(projectDirOf(), 'memory.json'); } catch (_) {}
+  let memPart = '';
+  if (existingSummary) {
+    memPart = '\n\n当前项目已有记忆如下（据此去重，不要重复记录）：\n' + existingSummary;
+  }
+  return (manual ? '（记忆提炼）请回顾本次会话，' : '（自动记忆）请回顾下面这几轮用户对话，') +
+    '把值得长期记住、且上面没有记录过的项目事实、用户偏好或明确决策，整理成新增条目。' +
+    '\n重要：不要调用任何工具（包括读文件/写文件/提问），只依据上面给出的已有记忆与对话内容做判断，不要重复已有内容。' +
+    '\n最后只输出一个 JSON 数组作为正文，格式：[{"type":"fact|preference|pattern|decision","text":"……"}]，' +
+    '紧凑单行、使用标准双引号。若没有值得记的内容，只输出「无需记忆」两个字。' +
+    '除此之外不要输出任何解释文字。' + memPart;
+};
+
+function summarizeMemoryForPrompt(mem) {
+  const items = (mem && mem.items) || [];
+  if (!items.length) return '（暂无）';
+  return items.map((x) => '- [' + (x.type || 'fact') + '] ' + (x.text || '')).join('\n');
+}
+
+// 自动记忆：内容门槛 + 批量合并 + 冷却
+function scheduleAutoMemory() {
+  try {
+    const mem = (__readMemory ? __readMemory() : null) || {};
+    if (!mem.flags || !mem.flags.write) return;
+    const hasUser = pendingMemMsgs.length > 0;
+    if (!hasUser) { console.log('[memory] 自动记忆：没有新的用户消息，跳过'); return; }
+    if (autoMemTimer) clearTimeout(autoMemTimer);
+    autoMemTimer = setTimeout(() => {
+      autoMemTimer = null;
+      try {
+        if (watching) { console.log('[memory] 自动记忆：又有回合在跑，推迟'); scheduleAutoMemory(); return; }
+        const since = Date.now() - lastAutoMemAt;
+        if (since < 5 * 60 * 1000) { console.log('[memory] 自动记忆：冷却中（' + Math.round(since / 1000) + 's），保留待提炼消息'); scheduleAutoMemory(); return; }
+        lastAutoMemAt = Date.now();
+        const batch = pendingMemMsgs.slice(-5);
+        console.log('[memory] 自动记忆：批量提炼 ' + batch.length + ' 条用户消息');
+        lastTurnWasAuto = true;
+        let summary = '';
+        try {
+          const mem = (__readMemory ? __readMemory() : null) || {};
+          summary = mem.summary || summarizeMemoryForPrompt(mem);
+        } catch (_) {}
+        const body = batch.map((m, i) => '[' + (i + 1) + '] 用户：' + m.text).join('\n');
+        sendTextToAgent(autoMemPrompt(false, summary) + '\n\n' + body, true);
+      } catch (_) {}
+    }, 60000);
+  } catch (_) {}
+}
+
+// 从最后一条助手回复里提取 JSON 数组并写入项目记忆（由主进程落盘，避免 Agent 越权写别的项目）
+async function collectAutoMemory() {
+  try {
+    await sleep(1500);
+    const code = "(() => { const f=document.querySelector('[data-chat-flow]'); if(!f) return ''; return [...f.children].map(x=>x.textContent).join('\\n'); })()";
+    const text = await dshView.webContents.executeJavaScript(code).catch((e) => { console.log('[memory] 收集：读取文本失败 ' + (e && e.message)); return ''; });
+    const raw = String(text || '');
+    console.log('[memory] 收集：文本长度 ' + raw.length);
+    if (!raw) return false;
+    // 取最后一个数组区域
+    const arrAll = [...raw.matchAll(/\[\s*\{[\s\S]*?\}\s*\]/g)];
+    const pool = arrAll.length ? raw.slice(arrAll[arrAll.length - 1].index) : raw;
+    const textRe = /"text"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+    const typeRe = /"type"\s*:\s*"(fact|preference|pattern|decision)"/g;
+    const texts = [...pool.matchAll(textRe)].map((m) => m[1]).filter((t) => t && t.length > 3 && t.indexOf('…') < 0);
+    if (!texts.length) { console.log('[memory] 收集：未匹配到 text 字段'); return false; }
+    const types = [...pool.matchAll(typeRe)].map((m) => m[1]);
+    console.log('[memory] 收集：匹配到 ' + texts.length + ' 条');
+    const mem = (__readMemory ? __readMemory() : null) || { items: [], flags: {} };
+    const flags = mem.flags || {};
+    const added = [];
+    texts.forEach((t, i) => {
+      const type = ['fact', 'preference', 'pattern', 'decision'].includes(types[i]) ? types[i] : 'fact';
+      mem.items.push({ id: 'mm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type, text: String(t).slice(0, 500), source: 'agent', createdAt: new Date().toISOString(), hits: 1 });
+      added.push(t);
+    });
+    if (flags.consolidate && __consolidateMemory) { try { __consolidateMemory(mem); } catch (e) { console.error('[memory] 巩固异常: ' + (e && e.message)); } }
+    if (!__writeMemory) { console.error('[memory] 收集异常: writeMemory 未初始化'); return false; }
+    __writeMemory(mem);
+    try { touchContext(); } catch (_) {}
+    try { if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:memory-updated'); } catch (_) {}
+    console.log('[memory] 自动记忆完成 → 新增 ' + added.length + ' 条，已写入 ' + (__memoryPath ? __memoryPath() : 'memory.json'));
+    return true;
+  } catch (e) { console.error('[memory] 收集异常: ' + (e && e.stack || e)); return false; }
+}
+
+// 轮询等待助手输出 JSON 结果
+let memReplyTimer = null;
+ipcMain.handle('aqara:memory-distill', (_e, manual) => {
+  try {
+    let summary = '';
+    try {
+      const mem = (__readMemory ? __readMemory() : null) || {};
+      summary = summarizeMemoryForPrompt(mem);
+    } catch (_) {}
+    sendTextToAgent(autoMemPrompt(!!manual, summary), true);
+    return { ok: true };
+  } catch (e) { return { ok: false, reason: e && e.message }; }
+});
+
+function waitForMemReply(maxTry) {
+  const limit = maxTry || 12;
+  let tried = 0;
+  const step = async () => {
+    if (memReplyTimer) { clearTimeout(memReplyTimer); memReplyTimer = null; }
+    try {
+      const ok = await collectAutoMemory();
+      if (ok) return;
+    } catch (_) {}
+    tried += 1;
+    if (tried >= limit) { console.log('[memory] 自动记忆：等待结果超时，放弃本轮'); return; }
+    memReplyTimer = setTimeout(step, 20000);
+  };
+  memReplyTimer = setTimeout(step, 15000);
+}
+
+function sendTextToAgent(text, waitReply) {
+  const t = String(text || '').trim();
+  if (!t || !dshView || dshView.webContents.isDestroyed()) return;
+  // 记录用户真实消息，用于记忆提炼批量合并（内部提示不记）
+  if (t.indexOf('（自动记忆）') !== 0 && t.indexOf('（记忆提炼）') !== 0) {
+    pendingMemMsgs.push({ text: t.slice(0, 300), ts: Date.now() });
+    if (pendingMemMsgs.length > 12) pendingMemMsgs = pendingMemMsgs.slice(-12);
+  }
+  if (panelMode !== 'normal') setPanelMode('normal');
+  const code = `(() => {
+    try {
+      const TEXT = ${JSON.stringify(t)};
+      const ta = document.querySelector('textarea');
+      if (!ta) return 'no-textarea';
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(ta, TEXT);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.focus();
+      setTimeout(() => {
+        const b = [...document.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || '').includes('发送'));
+        if (b && !b.disabled) b.click();
+      }, 80);
+      return 'ok';
+    } catch (e) { return 'err:' + e.message; }
+  })()`;
+  dshView.webContents.executeJavaScript(code)
+    .then((r) => {
+      console.log('[shell] 指令已发送到 Agent:', t.slice(0, 40), '→', r);
+      if (r === 'ok') { if (waitReply) waitForMemReply(); else waitForCompletion(); }
+    })
+    .catch((e) => console.error('[shell] 发送失败:', e && e.message));
+}
+
 function wireAgentBridge() {
   ipcMain.on('aqara:send', (_e, text) => {
     const t = String(text || '').trim();
-    // 任何向 Agent 自动发送的动作，先切回对话视图，避免用户不知道发生了什么
     if (panelMode !== 'normal') setPanelMode('normal');
-    if (!t || !dshView || dshView.webContents.isDestroyed()) return;
-    const code = `(() => {
-      try {
-        const TEXT = ${JSON.stringify(t)};
-        const ta = document.querySelector('textarea');
-        if (!ta) return 'no-textarea';
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-        setter.call(ta, TEXT);
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-        ta.focus();
-        setTimeout(() => {
-          const b = [...document.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || '').includes('发送'));
-          if (b && !b.disabled) b.click();
-        }, 80);
-        return 'ok';
-      } catch (e) { return 'err:' + e.message; }
-    })()`;
-    dshView.webContents.executeJavaScript(code)
-      .then((r) => {
-        console.log('[shell] 指令已发送到 Agent:', t.slice(0, 40), '→', r);
-        if (r === 'ok') waitForCompletion();
-      })
-      .catch((e) => console.error('[shell] 发送失败:', e && e.message));
+    if (!t) return;
+    sendTextToAgent(t);
   });
 }
 
-// ---------- 系统托盘 ----------
 function createTray() {
   try {
     let img = nativeImage.createFromPath(TRAY_ICON);

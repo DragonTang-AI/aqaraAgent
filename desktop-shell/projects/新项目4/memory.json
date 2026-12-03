@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-02T06:22:10.000Z",
+  "flags": {
+    "read": true,
+    "write": true,
+    "consolidate": true
+  },
+  "items": [
+    {
+      "id": "mm_pref_ct2800_1",
+      "type": "preference",
+      "text": "客厅主灯色温长期固定 2800K。长期偏好：跨会话、跨项目重开均持续生效；任何场景/联动/自动化/模板/其他记忆都不得覆盖，除非用户主动改口。落地写法见决策条：标准场景 JSON 写开尔文 2800，设备 trait / 自动化实例写 357 mired。重申次数记在本条 hits 字段，不再写入正文",
+      "source": "user",
+      "createdAt": "2026-12-01T07:40:00.000Z",
+      "updatedAt": "2026-12-02T06:22:10.000Z",
+      "hits": 18
+    },
+    {
+      "id": "mm_fact_ct2800_2",
+      "type": "fact",
+      "text": "「客厅主灯」映射已确认（2026-12-01 用户亲口选定）＝客厅-灯膜，deviceId virtual.1784544594768，model lumi.models.4447_6217，所属空间「客厅」spaceId 1860911，网关 lumi3.9fc33de39393c634。检索必须用「客厅-灯膜」或该 deviceId——Studio 129 台设备表中确无名为「客厅主灯」的设备；state.json 里的同名「客厅主灯」是无 deviceId 的占位示意设备（pos [0,1.2,1]，room 客厅），仅供 3D 示意，不参与任何下发。2026-12-01T10:04 再次全量核对 Studio 设备表，virtual.1784544594768 仍为「客厅-灯膜」、room 客厅（spaceId 1860911）、网关 lumi3.9fc33de39393c634，映射未漂移",
+      "source": "user",
+      "createdAt": "2026-12-01T07:41:00.000Z",
+      "updatedAt": "2026-12-01T10:04:39.000Z",
+      "hits": 4
+    },
+    {
+      "id": "mm_decision_ct2800_3",
+      "type": "decision",
+      "text": "凡涉及客厅主灯的场景/联动/自动化，色温一律写死 2800K，模板色温冲突时以 2800K 为准。写法分两条链路：标准场景 JSON 的 ColorControl.ColorTemperature 写开尔文 2800；设备 trait / 自动化实例写 mired 357（=1e6/2800，设备 parameter 单位本身就是 mired）。严禁在 trait 写点里填 2800——会被当成 2800 mired，超出灯具 83–555 上限",
+      "source": "agent",
+      "createdAt": "2026-12-01T07:47:25.000Z",
+      "hits": 2
+    },
+    {
+      "id": "mm_fact_ctxsync_4",
+      "type": "fact",
+      "text": "项目上下文文件 .aqara-context.md 不会因直接编辑 memory.json 而自动重生成（仅 App 经 IPC 写记忆时才刷新），且可能长期停留在旧快照；写完记忆后需手工同步该文件的「项目记忆」段，否则新会话从该文件读不到新记忆",
+      "source": "agent",
+      "createdAt": "2026-12-01T07:48:22.000Z",
+      "hits": 2
+    },
+    {
+      "id": "mm_fact_ct2800_5",
+      "type": "fact",
+      "text": "2026-12-01 用 Studio /open/api/v1/devices/definitions 全量核对（129 台设备 / 52 台可调色温）：52 台全部支持 2800K＝357 mired，无一台落空。区间：客厅-灯膜、吊顶灯带、电视墙/电视柜灯带 83–555 mired（1802–12048K）；流光溢彩灯、屋檐灯、落地灯、边柜台灯 111–500（2000–9009K）；茶几/电视墙/挂画射灯 166–370（2703–6024K）。即 2800K 在客厅任一候选主灯上都能落地，且比默认 197 mired（≈5076K）明显更暖",
+      "source": "agent",
+      "createdAt": "2026-12-01T08:28:00.000Z",
+      "hits": 1
+    },
+    {
+      "id": "mm_decision_ct2800_6",
+      "type": "decision",
+      "text": "客厅主灯的色温下发目标已具名：deviceId virtual.1784544594768（客厅-灯膜，room 客厅）。生成场景/联动/自动化时把「客厅主灯」解析到该 deviceId 的色温通道，写 357 mired（该灯具色温区间 83–555 mired，357 合法）；标准场景 JSON 对应写 2800（开尔文）。不得再解析到 state.json 的无 deviceId 占位「客厅主灯」",
+      "source": "agent",
+      "createdAt": "2026-12-01T09:45:00.000Z",
+      "hits": 1
+    }
+  ]
+}
