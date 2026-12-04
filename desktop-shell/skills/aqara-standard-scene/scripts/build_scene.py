@@ -186,7 +186,18 @@ def make_actions(semantic, devices):
     else:
         for d in lights:
             on(d, True)
-    return acts
+
+    # Studio 的 device.batch 校验器要求：同一 deviceId 只能出现一次（多个 trait 会 HTTP 400）。
+    # 去重：每台设备只保留一条动作。优先级 OnOff > 窗帘位置 > 其它（亮度/色温），
+    # 这样观影/冷光等语义至少能把灯开关/窗帘正确下发，不会因多 trait 被 Studio 拒。
+    best = {}
+    priority = {"OnOff": 0, "TargetPositionPercentage": 1, "Brightness": 2, "ColorTemperature": 3}
+    for a in acts:
+        did = a["deviceId"]
+        cur = best.get(did)
+        if cur is None or priority.get(a["traitCode"], 9) < priority.get(cur["traitCode"], 9):
+            best[did] = a
+    return [best[k] for k in best]
 
 
 def main():
