@@ -53,6 +53,16 @@ description: 把用户给的户型图（图片：房产平台 / 家装设计平�
 - 出现下列任一情况立刻进入交付步骤 A：已跑满 2 轮 check；或单轮 check 后又修了 2 处仍没清零；或任务已耗时 > 8 分钟。
 - 交付一句话回复：「已生成<户型名>装修设计器（N 房间），设计器标签已打开；待确认 X 条」。
 
+
+**D. Aqara 增强（桌面端特有，交付前必做）**
+生成 HTML 后，把本 Skill 的 `aqara/` 注入脚本跑一遍，产出一个带 Aqara 设备面板的增强版：
+```bash
+/usr/local/bin/node ~/.dsh/skills/house-plan-designer/aqara/inject-aqara.js   <生成的HTML> <当前项目> <同目录>/<名>-装修设计器-aqara.html
+```
+脚本会把设备列表/Studio 状态注入并附上 `aqara-designer-plugin.js`（插件通过 `?debug` 的
+`window.__designer` API 工作，不改原压缩代码）。state.json 的 designer.file 指向 `-aqara.html` 版本。
+若注入失败则退回原 HTML，不要卡住交付。
+
 ## 环境（首次）
 
 - Python：`pip install numpy pillow opencv-python scipy pymupdf ezdxf pypdf`（scipy 给 rectify.py 拟合透视用）；Node：在 `scripts/` 下 `npm install`（只装 puppeteer-core）。

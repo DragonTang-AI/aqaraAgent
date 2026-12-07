@@ -2055,7 +2055,14 @@ function startStateSync() {
     try {
       const abs = libAbs(rel);
       if (!abs || !fs.existsSync(abs)) return { ok: false, reason: '设计器 HTML 不存在' };
-      return { ok: true, url: 'file://' + abs, path: abs };
+      // 找同目录的骨架引擎 HTML（切换入口用）
+      let skeleton = null, skeletonRel = null;
+      try {
+        const dir = path.dirname(abs);
+        const hit = fs.readdirSync(dir).find((n) => /骨架引擎\.html$/.test(n));
+        if (hit) { skeleton = 'file://' + path.join(dir, hit); skeletonRel = 'generated/' + hit; }
+      } catch (_) {}
+      return { ok: true, url: 'file://' + abs, path: abs, skeleton, skeletonRel };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
   ipcMain.handle('aqara:library-thumb', (_e, rel) => {

@@ -83,6 +83,12 @@
   .designer-bar #designer-name{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .designer-bar .tabadd ico{font-size:14px;}
   .designer-frame{flex:1;border:none;background:#fff;}
+  .designer-switch{display:flex;gap:0;padding:0 10px 8px;border-bottom:1px solid var(--line);}
+  .designer-switch button{flex:1;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-size:11px;padding:5px 4px;cursor:pointer;}
+  .designer-switch button:first-child{border-radius:6px 0 0 6px;}
+  .designer-switch button:last-child{border-radius:0 6px 6px 0;border-left:0;}
+  .designer-switch button.on{background:#141414;color:#fff;border-color:#141414;}
+  .designer-switch button:disabled{cursor:not-allowed;}
   .designer-empty{display:none;align-items:center;justify-content:center;flex:1;color:var(--muted);font-size:13px;text-align:center;padding:30px;}
 
   .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
@@ -1046,20 +1052,46 @@
     } else if (type === 'designer') {
       const d = state && state.designer ? state.designer : null;
       const rel = d && (d.file || d.path) ? (d.file || d.path) : '';
+      let engine = 'full'; // full | skeleton
+      let urls = { full: '', skeleton: '' };
       panel.innerHTML = `
         <div class="designer-bar"><b>装修设计器</b><span id="designer-name">${d && d.name ? String(d.name).slice(0, 40) : (rel || '尚未生成')}</span>
           <button id="designer-open" class="tabadd ico" title="用系统浏览器打开">↗</button>
           <button id="designer-reload" class="tabadd ico" title="重新载入">⟳</button></div>
+        <div class="designer-switch"><button id="eng-full" class="on">原设计器（Aqara 增强）</button><button id="eng-skeleton">骨架引擎（TS·three.js）</button></div>
         <iframe class="designer-frame" id="designer-frame" src="about:blank"></iframe>
         <div id="designer-empty" class="designer-empty">让 Agent 把户型图做成装修设计器网页，生成后这里会自动打开。</div>`;
       const frame = panel.querySelector('#designer-frame');
+      const show = () => {
+        const u = urls[engine];
+        if (!u) { frame.src = 'about:blank'; panel.querySelector('#designer-empty').style.display = 'flex'; return; }
+        frame.src = u + (engine === 'full' ? '?debug=1&t=' : '?t=') + Date.now();
+        panel.querySelector('#designer-empty').style.display = 'none';
+      };
       const load = async () => {
         if (!rel) { panel.querySelector('#designer-empty').style.display = 'flex'; return; }
         const r = (window.aqara && window.aqara.designerUrl) ? await window.aqara.designerUrl(rel) : null;
-        if (r && r.ok) { frame.src = r.url + '?t=' + Date.now(); panel.querySelector('#designer-empty').style.display = 'none'; }
-        else { panel.querySelector('#designer-empty').style.display = 'flex'; }
+        if (!r || !r.ok) { panel.querySelector('#designer-empty').style.display = 'flex'; return; }
+        urls.full = r.url; urls.skeleton = r.skeleton || ''; urls.skeletonRel = r.skeletonRel || '';
+        panel.querySelector('#eng-skeleton').disabled = !urls.skeleton;
+        panel.querySelector('#eng-skeleton').style.opacity = urls.skeleton ? '1' : '.45';
+        show();
       };
+      panel.querySelector('#eng-full').addEventListener('click', () => {
+        engine = 'full';
+        panel.querySelector('#eng-full').classList.add('on');
+        panel.querySelector('#eng-skeleton').classList.remove('on');
+        show();
+      });
+      panel.querySelector('#eng-skeleton').addEventListener('click', () => {
+        if (!urls.skeleton) { showToast('未找到骨架引擎 HTML（先在生成目录构建）'); return; }
+        engine = 'skeleton';
+        panel.querySelector('#eng-skeleton').classList.add('on');
+        panel.querySelector('#eng-full').classList.remove('on');
+        show();
+      });
       panel.querySelector('#designer-open').addEventListener('click', async () => {
+        if (engine === 'skeleton' && urls.skeletonRel) { if (window.aqara.openLibraryItem) await window.aqara.openLibraryItem(urls.skeletonRel); return; }
         const r = (window.aqara && window.aqara.designerUrl) ? await window.aqara.designerUrl(rel) : null;
         if (r && r.ok && window.aqara.openLibraryItem) await window.aqara.openLibraryItem(rel);
         else showToast('设计器 HTML 不存在');
