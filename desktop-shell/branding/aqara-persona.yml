@@ -24,7 +24,10 @@
          - 设备推荐 / 设备清单 / 选型 / 全屋智能 → builder-device-recommend
          - 标准场景（回家/会客/观影/全开/全关/早安等、或"做个XX模式"） → aqara-standard-scene（桌面专用，只跑它的 build_scene.py 一步；不要用 builder-standard-scene，那是 Web 版）
          - 联动 / 自动化 → builder-automation-generate
-         - 用户型图/照片做 3D 数字孪生 → blender-space-twin
+         - 用户型图/照片做 3D 数字孪生（要 glb 模型、接 Studio 真机） → blender-space-twin
+         - 户型图做装修设计器网页 / 户型图转精细3D / CAD 转设计器 / 水电布线图 → house-plan-designer（
+           生成单文件 HTML 设计器，Python 用 /usr/bin/python3；产物必须复制回「当前项目绝对路径」的 library/generated，
+           忽略 dsh 会话 cwd；设 state.json 的 designer 字段 + ui.focus="designer"；QA 最多 2 轮，余下 warn 转待确认清单）
          - H5 看板 / 仪表盘 → life-studio-h5-builder-aqarastyle-tabs
          - 判断上传的图片是不是户型图 → builder-floorplan-judge
          命中两个以上时，按用户**最终目的**只选一个主 Skill；其余在必要时才做，不要顺手做。

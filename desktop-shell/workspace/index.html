@@ -78,6 +78,12 @@
   .browser-bar input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--fg);font-size:12px;outline:none;}
   .browser-bar button{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:0 12px;cursor:pointer;font-size:12px;}
   .browser-frame{flex:1;border:none;background:#fff;}
+  .designer-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12px;}
+  .designer-bar b{white-space:nowrap;}
+  .designer-bar #designer-name{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .designer-bar .tabadd ico{font-size:14px;}
+  .designer-frame{flex:1;border:none;background:#fff;}
+  .designer-empty{display:none;align-items:center;justify-content:center;flex:1;color:var(--muted);font-size:13px;text-align:center;padding:30px;}
 
   .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
   .btn{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:9px 10px;font-size:12.5px;text-align:center;cursor:pointer;}
@@ -387,6 +393,7 @@
     files:   { title: '文件' },
     board:   { title: '看板' },
     browser: { title: '浏览器' },
+    designer: { title: '设计器' },
     tasks:   { title: '子任务' },
   };
   let seq = 0;
@@ -502,8 +509,9 @@
     list.querySelectorAll('.mem-item').forEach((row, i) => {
       row.querySelector('.tx').textContent = items[i].text;
       row.querySelector('.rm').addEventListener('click', async () => {
-        await api.memoryDelete(items[i].id);
-        hydrateMemory(panel);
+        if (!window.confirm('删除这条记忆？')) return;
+        const r = await api.memoryDelete(items[i].id, true);
+        if (r && r.ok) { showToast('已删除记忆'); hydrateMemory(panel); }
       });
     });
     panel.querySelector('#mem-add').onclick = async () => {
@@ -526,7 +534,7 @@
     };
     panel.querySelector('#mem-clear').onclick = async () => {
       if (!window.confirm('清空本项目的全部记忆？此操作不可撤销（对话记录不受影响）。')) return;
-      await api.memoryClear();
+      await api.memoryClear(true);
       showToast('已清空记忆');
       hydrateMemory(panel);
     };
@@ -1035,6 +1043,29 @@
       };
       btn.addEventListener('click', go);
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    } else if (type === 'designer') {
+      const d = state && state.designer ? state.designer : null;
+      const rel = d && (d.file || d.path) ? (d.file || d.path) : '';
+      panel.innerHTML = `
+        <div class="designer-bar"><b>装修设计器</b><span id="designer-name">${d && d.name ? String(d.name).slice(0, 40) : (rel || '尚未生成')}</span>
+          <button id="designer-open" class="tabadd ico" title="用系统浏览器打开">↗</button>
+          <button id="designer-reload" class="tabadd ico" title="重新载入">⟳</button></div>
+        <iframe class="designer-frame" id="designer-frame" src="about:blank"></iframe>
+        <div id="designer-empty" class="designer-empty">让 Agent 把户型图做成装修设计器网页，生成后这里会自动打开。</div>`;
+      const frame = panel.querySelector('#designer-frame');
+      const load = async () => {
+        if (!rel) { panel.querySelector('#designer-empty').style.display = 'flex'; return; }
+        const r = (window.aqara && window.aqara.designerUrl) ? await window.aqara.designerUrl(rel) : null;
+        if (r && r.ok) { frame.src = r.url + '?t=' + Date.now(); panel.querySelector('#designer-empty').style.display = 'none'; }
+        else { panel.querySelector('#designer-empty').style.display = 'flex'; }
+      };
+      panel.querySelector('#designer-open').addEventListener('click', async () => {
+        const r = (window.aqara && window.aqara.designerUrl) ? await window.aqara.designerUrl(rel) : null;
+        if (r && r.ok && window.aqara.openLibraryItem) await window.aqara.openLibraryItem(rel);
+        else showToast('设计器 HTML 不存在');
+      });
+      panel.querySelector('#designer-reload').addEventListener('click', load);
+      load();
     } else if (type === 'tasks') {
       panel.innerHTML = `<div class="pad">
         <div class="sec-title">子任务 / SUBTASKS</div>
@@ -1374,7 +1405,8 @@
         if (r && r.ok) { skillsData = r.skills; showToast((dis ? '已启用' : '已停用') + '「' + id + '」'); await render(); }
         else showToast((r && r.reason) || '操作失败');
       } else if (act === 'del') {
-        const r = api.deleteSkill ? await api.deleteSkill(id, dis) : null;
+        if (!window.confirm('删除技能「' + id + '」？此操作不可恢复。')) return;
+        const r = api.deleteSkill ? await api.deleteSkill(id, dis, true) : null;
         if (r && r.ok) { skillsData = r.skills; showToast('已删除「' + id + '」'); await render(); }
         else showToast((r && r.reason) || '删除失败');
       }
@@ -1454,7 +1486,8 @@
       $grid.querySelectorAll('[data-studio-refresh]').forEach((b) => b.addEventListener('click', () => render()));
       $grid.querySelectorAll('[data-cred]').forEach((b) => b.addEventListener('click', () => openCredModal(panel)));
       $grid.querySelectorAll('[data-cred-clear]').forEach((b) => b.addEventListener('click', async () => {
-        const r = (window.aqara && window.aqara.clearCredentials) ? await window.aqara.clearCredentials() : null;
+        if (!window.confirm('清除所有已保存的凭据？清除后将无法连接 Studio，需重新配置。')) return;
+        const r = (window.aqara && window.aqara.clearCredentials) ? await window.aqara.clearCredentials(true) : null;
         if (r && r.ok) { showToast('已清除凭据'); await render(); }
       }));
       $grid.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
@@ -1462,7 +1495,8 @@
         if (r && r.ok) { showToast('已更新连接器'); await render(); } else showToast((r && r.reason) || '操作失败');
       }));
       $grid.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-        const r = (window.aqara && window.aqara.removeConnector) ? await window.aqara.removeConnector(b.getAttribute('data-del')) : null;
+        if (!window.confirm('移除该连接器？')) return;
+        const r = (window.aqara && window.aqara.removeConnector) ? await window.aqara.removeConnector(b.getAttribute('data-del'), true) : null;
         if (r && r.ok) { showToast('已删除连接器'); await render(); } else showToast((r && r.reason) || '删除失败');
       }));
     }
@@ -2242,7 +2276,7 @@
             return;
           }
           const id = btn.getAttribute('data-del');
-          const rr = (window.aqara && window.aqara.deleteSpace) ? await window.aqara.deleteSpace({ id }) : null;
+          const rr = (window.aqara && window.aqara.deleteSpace) ? await window.aqara.deleteSpace({ id, confirm: true }) : null;
           m.remove();
           if (rr && rr.ok) { showToast('已移除「' + rr.removed.name + '」（文件仍保留在资料库）'); await loadActiveSpace(); }
           else showToast('删除失败：' + ((rr && rr.reason) || '未知'));
@@ -2271,6 +2305,8 @@
             '<div class="kv">比例 <b id="fp-ratio">—</b> mm/px</div>' +
             '<div class="btn p" id="fp-run" disabled>生成户型（矢量化 · 快，约 10 秒）</div>' +
             '<div class="btn" id="fp-refine" disabled style="margin-top:8px;">精细复核（慢 · 自动定标 + 质量检查，约 60-90 秒）</div>' +
+            '<div class="btn" id="fp-designer" disabled style="margin-top:8px;background:#141414;color:#fff;border-color:#141414;">装修设计器（精细 · 单文件网页 2D/3D，约 2-5 分钟）</div>' +
+            '<div class="step">装修设计器：完整户型还原 + 家具 / 水电 / 吊顶 / 算量 / 导出 CAD，生成后自动在「设计器」标签内嵌打开。</div>' +
             '<div class="step">会调用空间工程师的识别服务，返回毫米级墙体 / 门窗 / 房间，可直接用于 2D 与 3D。</div>' +
             '<div class="res" id="fp-res"></div>' +
             '</div></div></div>';
@@ -2296,6 +2332,7 @@
             $('#fp-res').textContent = '';
             $('#fp-run').disabled = true;
             $('#fp-refine').disabled = false;
+            $('#fp-designer').disabled = false;
           });
           const toPct = (q) => [(q[0] / fp.natural[0]) * 100, (q[1] / fp.natural[1]) * 100];
           const fpUpdateRatio = () => {
@@ -2347,6 +2384,18 @@
             const st = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
             if (st && st.ok) { buildPlan2D(st.model); fpApplyModel(st.model); }
             try { refreshPlanWarn(); } catch (_) {}
+          });
+          // 装修设计器（第二条路）：把原图交给 house-plan-designer SKILL，生成单文件 HTML 设计器
+          $('#fp-designer').addEventListener('click', async () => {
+            if (!fp.path) { showToast('请先选择户型图'); return; }
+            mask.classList.remove('open');
+            const msg = '用 house-plan-designer 把这张户型图做成装修设计器网页。图片路径：' + fp.path +
+              '。按 SKILL 流程读图→写 HouseSpec→build.py 生成单文件 HTML→check/QA；' +
+              '产物写到当前项目 library/generated/，并在 state.json 里设 designer 字段与 ui.focus="designer"，生成后我会看到「设计器」标签。';
+            if (window.aqaraChat && window.aqaraChat.send) {
+              window.aqaraChat.send(msg);
+              showToast('已交给 Agent 生成装修设计器（约 2-5 分钟），完成后自动打开「设计器」标签');
+            } else showToast('对话桥不可用');
           });
           $('#fp-run').addEventListener('click', async () => {
             const mm = Number($('#fp-mm').value);
@@ -3366,8 +3415,15 @@
     if (window.aqara && window.aqara.onState) {
       window.aqara.onState((s) => {
         if (!s) return;
+        const hadDesigner = !!(state && state.designer && (state.designer.file || state.designer.path));
         state = s;
         renderAll();
+        const hasDesigner = !!(s.designer && (s.designer.file || s.designer.path));
+        if (hasDesigner && (!hadDesigner || s.ui && s.ui.focus === 'designer')) {
+          const t = tabs.find((x) => x.type === 'designer');
+          if (t) { activateTab(t.id); try { buildPanel(panelEls[t.id], 'designer'); } catch (_) {} }
+          else addTab('designer', true);
+        }
         showToast('⟳ 工作区已更新（state.json 变化）');
       });
     }

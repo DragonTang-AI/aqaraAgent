@@ -249,18 +249,25 @@ function startStateSync() {
     try { touchContext(); } catch (_) {}
     return { ok: true, items: m.items };
   });
-  ipcMain.handle('aqara:memory-delete', (_e, id) => {
+  ipcMain.handle('aqara:memory-delete', (_e, p) => {
+    const id = p && p.id != null ? p.id : p;
+    if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '删除记忆不可恢复，请确认' };
     const m = readMemory();
+    const before = (m.items || []).length;
     m.items = (m.items || []).filter((x) => x.id !== id);
     writeMemory(m);
     try { touchContext(); } catch (_) {}
+    auditLog({ method: 'memory.delete', params: { id }, ok: true, removed: before - (m.items || []).length });
     return { ok: true, items: m.items };
   });
-  ipcMain.handle('aqara:memory-clear', () => {
+  ipcMain.handle('aqara:memory-clear', (_e, p) => {
+    if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '清空记忆不可恢复，请确认' };
     const m = readMemory();
+    const n = (m.items || []).length;
     m.items = [];
     writeMemory(m);
     try { touchContext(); } catch (_) {}
+    auditLog({ method: 'memory.clear', params: { count: n }, ok: true });
     return { ok: true, items: [] };
   });
   ipcMain.handle('aqara:memory-consolidate', () => {
@@ -353,6 +360,7 @@ function startStateSync() {
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
   ipcMain.handle('aqara:delete-space', async (_e, p) => {
+    if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '移除空间请确认' };
     try {
       const st = spRead();
       normalizeSpaces(st);
@@ -375,6 +383,7 @@ function startStateSync() {
       }
       spWrite(st);
       try { touchContext(); } catch (_) {}
+      auditLog({ method: 'space.delete', params: { id, name: removed.name }, ok: true });
       if (panelView && !panelView.webContents.isDestroyed()) {
         panelView.webContents.send('aqara:space-removed', { id, wasActive });
         if (wasActive && st.activeSpace) panelView.webContents.send('aqara:space-changed', { id: st.activeSpace, name: (st.spaces[0] || {}).name || '' });
@@ -698,16 +707,19 @@ function startStateSync() {
       return { ok: true, servers: list, patchPath: MCP_PATCH_FILE };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
-  ipcMain.handle('aqara:remove-connector', (_e, id) => {
+  ipcMain.handle('aqara:remove-connector', (_e, p) => {
+    const id = p && p.id != null ? p.id : p;
+    if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '移除连接器请确认' };
     try {
       let list = readConnectors();
       list = list.filter((x) => x.id !== id);
       writeConnectors(list);
       applyMcpPatch(list.filter((x) => x.enabled));
       touchContext();
+      auditLog({ method: 'connector.delete', params: { id }, ok: true });
       console.log('[shell] 删除连接器 →', id);
       return { ok: true, servers: list };
-    } catch (e) { return { ok: false, reason: e && e.message }; }
+    } catch (e) { auditLog({ method: 'connector.delete', params: { id }, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
   });
   ipcMain.handle('aqara:toggle-connector', (_e, id) => {
     try {
@@ -1564,7 +1576,11 @@ function startStateSync() {
       return { ok: true, ...credSummary() };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
-  ipcMain.handle('aqara:clear-credentials', () => { try { fs.rmSync(CRED_FILE, { force: true }); return { ok: true }; } catch (e) { return { ok: false, reason: e && e.message }; } });
+  ipcMain.handle('aqara:clear-credentials', (_e, p) => {
+    if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '清除凭据会导致无法连接 Studio，请确认' };
+    try { fs.rmSync(CRED_FILE, { force: true }); auditLog({ method: 'credentials.clear', ok: true }); return { ok: true }; }
+    catch (e) { auditLog({ method: 'credentials.clear', ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
+  });
 
   const auditLog = (entry) => {
     try { fs.appendFileSync(path.join(projectDirOf(), 'audit.log'), JSON.stringify(Object.assign({ ts: new Date().toISOString() }, entry)) + '\n'); } catch (_) {}
@@ -1869,7 +1885,19 @@ function startStateSync() {
     out.sort((a, b) => b.mtime - a.mtime);
     return out;
   };
-  const libAbs = (rel) => path.join(libraryDir(), String(rel || '').replace(/\.\.(\/|\\)/g, ''));
+  // 安全解析：renderer 传来的相对路径必须解析后仍位于 base 目录内，拒绝 .. 穿越、
+  // 绝对路径注入与编码变体。返回 null 表示非法，调用方必须先判空再用。
+  const resolveWithin = (base, rel) => {
+    try {
+      const root = path.resolve(base);
+      const raw = String(rel == null ? '' : rel);
+      if (!raw || path.isAbsolute(raw)) return null;
+      const abs = path.resolve(root, raw);
+      if (abs !== root && !abs.startsWith(root + path.sep)) return null;
+      return abs;
+    } catch (_) { return null; }
+  };
+  const libAbs = (rel) => resolveWithin(libraryDir(), rel);
 
   // 语义向量检索（本地：中文按字/双字切分 + TF-IDF 加权 + 余弦相似度）
   const VEC_DIM = 1024;
@@ -2022,9 +2050,18 @@ function startStateSync() {
       return { ok: true, files: walkLibrary() };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
+  // 设计器标签：把 state.json 里 designer.file 的相对路径安全解析成 file:// URL 给 iframe
+  ipcMain.handle('aqara:designer-url', (_e, rel) => {
+    try {
+      const abs = libAbs(rel);
+      if (!abs || !fs.existsSync(abs)) return { ok: false, reason: '设计器 HTML 不存在' };
+      return { ok: true, url: 'file://' + abs, path: abs };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
   ipcMain.handle('aqara:library-thumb', (_e, rel) => {
     try {
       const abs = libAbs(rel);
+      if (!abs) return null;
       const img = nativeImage.createFromPath(abs);
       if (img.isEmpty()) return null;
       const size = img.getSize();
@@ -2033,11 +2070,20 @@ function startStateSync() {
       return small.toDataURL();
     } catch (_) { return null; }
   });
-  ipcMain.handle('aqara:open-library-item', (_e, rel) => { try { shell.openPath(libAbs(rel)); } catch (_) {} return { ok: true }; });
+  ipcMain.handle('aqara:open-library-item', (_e, rel) => { const abs = libAbs(rel); if (!abs) return { ok: false, reason: '非法路径' }; try { shell.openPath(abs); } catch (_) {} return { ok: true }; });
   ipcMain.handle('aqara:reveal-library', () => { try { fs.mkdirSync(libraryDir(), { recursive: true }); shell.openPath(libraryDir()); } catch (_) {} return { ok: true, dir: libraryDir() }; });
-  ipcMain.handle('aqara:delete-library-item', (_e, rel) => {
-    try { fs.rmSync(libAbs(rel), { recursive: true, force: true }); libIndex = null; vecIndex = null; touchContext(); return { ok: true, files: walkLibrary() }; }
-    catch (e) { return { ok: false, reason: e && e.message }; }
+  ipcMain.handle('aqara:delete-library-item', (_e, p) => {
+    try {
+      const rel = p && p.rel != null ? p.rel : p;
+      const abs = libAbs(rel);
+      if (!abs) return { ok: false, reason: '非法路径' };
+      if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '删除资料库文件不可恢复，请确认' };
+      const name = path.basename(abs);
+      fs.rmSync(abs, { recursive: true, force: true });
+      libIndex = null; vecIndex = null; touchContext();
+      auditLog({ method: 'library.delete', params: { name }, ok: true });
+      return { ok: true, files: walkLibrary() };
+    } catch (e) { auditLog({ method: 'library.delete', ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
   });
   // 把选中的资料库文件复制进当前项目工作区（Agent 可读）→ 返回工作区相对路径
   ipcMain.handle('aqara:library-to-chat', (_e, rels) => {
@@ -2047,7 +2093,7 @@ function startStateSync() {
       const copied = [];
       for (const rel of (Array.isArray(rels) ? rels : [])) {
         const src = libAbs(rel);
-        if (!fs.existsSync(src)) continue;
+        if (!src || !fs.existsSync(src)) continue;
         const name = path.basename(src);
         fs.copyFileSync(src, path.join(dstDir, name));
         copied.push('library/' + name);
@@ -2286,12 +2332,17 @@ button{margin-top:14px;width:100%;padding:13px;border:none;border-radius:12px;ba
     out.sort((a, b) => (a.disabled - b.disabled) || a.name.localeCompare(b.name));
     return out;
   };
-  const skillPathOf = (id, disabled) => path.join(disabled ? SKILLS_DISABLED_DIR : SKILLS_DIR, String(id));
+  const skillPathOf = (id, disabled) => {
+    const raw = String(id == null ? '' : id);
+    // 技能 id 是单层目录名（ASCII slug），含分隔符 / .. / 空字节的都视为非法
+    if (!raw || raw === '.' || raw === '..' || /[\\/\0]/.test(raw)) return null;
+    return resolveWithin(disabled ? SKILLS_DISABLED_DIR : SKILLS_DIR, raw);
+  };
 
   ipcMain.handle('aqara:list-skills', () => scanSkills());
   ipcMain.handle('aqara:reveal-skills-dir', () => { try { fs.mkdirSync(SKILLS_DIR, { recursive: true }); shell.openPath(SKILLS_DIR); } catch (_) {} return { ok: true, dir: SKILLS_DIR }; });
   ipcMain.handle('aqara:open-skill', (_e, p) => { try { shell.showItemInFolder(String(p)); } catch (_) {} return { ok: true }; });
-  ipcMain.handle('aqara:reveal-skill', (_e, id, disabled) => { try { shell.showItemInFolder(skillPathOf(id, disabled)); } catch (_) {} return { ok: true }; });
+  ipcMain.handle('aqara:reveal-skill', (_e, id, disabled) => { const p = skillPathOf(id, disabled); if (!p) return { ok: false, reason: '非法技能 id' }; try { shell.showItemInFolder(p); } catch (_) {} return { ok: true }; });
   ipcMain.handle('aqara:create-skill', (_e, s) => {
     try {
       const raw = String((s && s.name) || '').trim();
@@ -2332,6 +2383,7 @@ button{margin-top:14px;width:100%;padding:13px;border:none;border-radius:12px;ba
     try {
       const from = skillPathOf(id, !enabled);
       const to = skillPathOf(id, enabled ? false : true);
+      if (!from || !to) return { ok: false, reason: '非法技能 id' };
       if (!fs.existsSync(from)) return { ok: false, reason: '未找到技能' };
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.rmSync(to, { recursive: true, force: true });
@@ -2341,15 +2393,20 @@ button{margin-top:14px;width:100%;padding:13px;border:none;border-radius:12px;ba
       return { ok: true, skills: scanSkills() };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
-  ipcMain.handle('aqara:delete-skill', (_e, id, disabled) => {
+  ipcMain.handle('aqara:delete-skill', (_e, p) => {
+    const id = p && p.id != null ? p.id : p;
+    const disabled = p && p.disabled;
+    if (!(p && p.confirm)) return { ok: false, reason: 'need_confirm', message: '删除技能不可恢复，请确认' };
     try {
-      const p = skillPathOf(id, disabled);
-      if (!fs.existsSync(p)) return { ok: false, reason: '未找到技能' };
-      fs.rmSync(p, { recursive: true, force: true });
+      const dir = skillPathOf(id, disabled);
+      if (!dir) return { ok: false, reason: '非法技能 id' };
+      if (!fs.existsSync(dir)) return { ok: false, reason: '未找到技能' };
+      fs.rmSync(dir, { recursive: true, force: true });
       touchContext();
+      auditLog({ method: 'skill.delete', params: { id }, ok: true });
       console.log('[shell] 删除技能 →', id);
       return { ok: true, skills: scanSkills() };
-    } catch (e) { return { ok: false, reason: e && e.message }; }
+    } catch (e) { auditLog({ method: 'skill.delete', params: { id }, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
   });
 
   // 轮询当前项目 state.json 的 mtime（比 fs.watch 稳：Agent 的原子写/改名也能捕捉）
