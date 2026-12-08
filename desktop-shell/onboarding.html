@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aqara 空间智能 · 首次配置</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font:13px/1.6 -apple-system,"PingFang SC",sans-serif;color:#1a1a1a;background:#f7f7f8}
+  .wrap{max-width:560px;margin:0 auto;padding:36px 32px}
+  h1{font-size:20px;margin:0 0 6px}
+  .sub{color:#777;margin-bottom:24px}
+  .card{background:#fff;border:1px solid #e6e6e8;border-radius:12px;padding:20px 22px;margin-bottom:16px}
+  label{display:block;font-weight:600;margin:12px 0 5px}
+  input[type=text],input[type=password]{width:100%;padding:9px 11px;border:1px solid #d8d8dc;border-radius:8px;font-size:13px;outline:none}
+  input:focus{border-color:#1a1a1a}
+  .hint{font-size:11px;color:#999;margin-top:5px}
+  .row{display:flex;gap:10px;align-items:center;margin-top:18px}
+  button{border:1px solid #1a1a1a;background:#1a1a1a;color:#fff;border-radius:8px;padding:9px 18px;font-size:13px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  button.ghost{background:#fff;color:#1a1a1a}
+  .status{margin-top:14px;font-size:12px;color:#2e7d32;min-height:18px}
+  .err{color:#c62828}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Aqara 空间智能 · 首次配置</h1>
+  <div class="sub">欢迎！使用前需要配置模型密钥，只需一次。打包版已内置公司提供的密钥，通常无需填写。</div>
+
+  <div class="card">
+    <label>模型 API Key（DeepSeek 官方）</label>
+    <input type="password" id="apiKey" placeholder="sk-..." autofocus>
+    <div class="hint">密钥只保存在本机 ~/.dsh，不会上传。可在 DeepSeek 开放平台申请。</div>
+
+    <label>网关地址（一般不用改）</label>
+    <input type="text" id="baseURL" value="https://api.deepseek.com">
+    <label>模型名（一般不用改）</label>
+    <input type="text" id="model" value="deepseek-flash">
+  </div>
+
+  <div class="row">
+    <button id="save">保存并启动</button>
+    <button id="skip" class="ghost">跳过（仅看工作台）</button>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+<script>
+  const api = window.aqaraWizard;
+  const $ = (id) => document.getElementById(id);
+  $('save').addEventListener('click', async () => {
+    const key = $('apiKey').value.trim();
+    if (!key) { $('status').className='status err'; $('status').textContent='请先填 API Key'; return; }
+    $('save').disabled = true;
+    $('status').className='status'; $('status').textContent='正在保存…';
+    const r = await api.save({
+      apiKey: key,
+      baseURL: $('baseURL').value.trim(),
+      model: $('model').value.trim(),
+    });
+    if (r && r.ok) { $('status').textContent='配置完成，正在启动…'; }
+    else { $('status').className='status err'; $('status').textContent='保存失败：' + ((r&&r.reason)||'未知'); $('save').disabled=false; }
+  });
+  $('skip').addEventListener('click', async () => { await api.skip(); });
+</script>
+</body>
+</html>

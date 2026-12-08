@@ -1,14 +1,19 @@
 {
   "name": "aqara-desktop-shell",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
-  "description": "Aqara 空间智能桌面端外壳 — Electron 壳加载 DeepSeek Harness Web UI",
+  "description": "Aqara 空间智能桌面端 — 自然语言驱动的空间智能工作台",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "start:log": "electron . --enable-logging"
+    "start:log": "electron . --enable-logging",
+    "build": "bash scripts/build-dmg.sh",
+    "dist": "electron-builder --mac --config electron-builder.yml",
+    "dist:dmg": "electron-builder --mac dmg --config electron-builder.yml"
   },
   "devDependencies": {
-    "electron": "^45.4.1"
-  }
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Aqara"
 }

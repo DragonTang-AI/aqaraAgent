@@ -26,9 +26,14 @@ const http = require('node:http');
 app.setName('Aqara 空间智能');
 
 // ---------- 配置（可用环境变量覆盖）----------
+// 打包模式：harness 随 App 打进 Resources，用 Electron 自带二进制当 Node（免外部依赖）。
+// 开发模式：沿用本机 deepseek-harness + /usr/local/bin/node。
+const PACKAGED = app.isPackaged;
+const BUNDLED_HARNESS = path.join(process.resourcesPath || '', 'harness');
 const DSH_REPO = process.env.AQARA_DSH_REPO
-  || path.resolve(__dirname, '../../deepseek-harness');
-const REAL_NODE = process.env.AQARA_NODE || '/usr/local/bin/node';
+  || (PACKAGED ? BUNDLED_HARNESS : path.resolve(__dirname, '../../deepseek-harness'));
+const REAL_NODE = process.env.AQARA_NODE || (PACKAGED ? path.join(process.resourcesPath || '', 'node') : '/usr/local/bin/node');
+const NODE_AS_ELECTRON = false; // 打包版用内嵌真实 node（tsx 路径解析需要真 node，Electron-as-Node 不兼容）
 const HOST = '127.0.0.1';
 const WINDOW_TITLE = 'Aqara 空间智能';
 const STARTUP_TIMEOUT_MS = 120_000;
@@ -50,10 +55,17 @@ const PANEL_PRELOAD = path.join(__dirname, 'workspace', 'preload.js');
 const SPLITTER_HTML = path.join(__dirname, 'workspace', 'splitter.html');
 const SPLITTER_PRELOAD = path.join(__dirname, 'workspace', 'splitter-preload.js');
 // 多项目：每个项目 = projects/<name>/ 目录（= dsh 工作区），state.json 在项目目录内
-const PROJECTS_ROOT = path.join(__dirname, 'projects');
-const PARTNERS_FILE = path.join(__dirname, 'partners.json'); // 搭子 · 技能 · 连接器 数据
+// 打包版：可写数据放到 userData（app.asar 只读），首次启动从内置示例复制
+const USER_DATA_DIR = PACKAGED ? app.getPath('userData') : __dirname;
+const PROJECTS_ROOT = path.join(USER_DATA_DIR, 'projects');
+const BUNDLED_PROJECTS_ROOT = path.join(process.resourcesPath || '', 'projects');
+const PARTNERS_FILE = path.join(USER_DATA_DIR, 'partners.json'); // 搭子数据（打包版可写）
+const BUNDLED_PARTNERS_FILE = path.join(__dirname, 'partners.json');
 // dsh 技能目录（技能写在这里 → dsh 会实时发现并供 Agent 调用）
-const DSH_HOME_DIR = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+// 打包版用独立配置目录（userData/.dsh），与开发版的 ~/.dsh 隔离：
+// 开发版保持公司 key（aqara-maas），打包版用内置新 key（DeepSeek 官方），互不覆盖
+function packagedDshHome() { try { return path.join(app.getPath('userData'), '.dsh'); } catch (_) { return path.join(os.homedir(), '.dsh'); } }
+const DSH_HOME_DIR = process.env.DSH_HOME || (PACKAGED ? packagedDshHome() : path.join(os.homedir(), '.dsh'));
 const SKILLS_DIR = path.join(DSH_HOME_DIR, 'skills');
 const SKILLS_DISABLED_DIR = path.join(SKILLS_DIR, '.disabled');
 // 连接器（MCP）注册表 + 写入 dsh 的真实 patch 配置
@@ -64,7 +76,8 @@ let __memoryPath = null;
 let __consolidateMemory = null;
 let __watchFloorplan = null;
 let __syncActiveProject = null;
-const CONNECTORS_FILE = path.join(__dirname, 'connectors.json');
+const CONNECTORS_FILE = path.join(USER_DATA_DIR, 'connectors.json');
+const BUNDLED_CONNECTORS_FILE = path.join(__dirname, 'connectors.json');
 const MCP_PATCH_FILE = path.join(DSH_HOME_DIR, 'profiles', 'web', 'cordis.patch.yml');
 // 资料库（真实文件目录）
 const LIB_IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.heic']);
@@ -105,8 +118,8 @@ function installBundledSkills() {
     }
   } catch (e) { console.error('[shell] 安装内置技能失败:', e && e.message); }
 }
-// 凭据中心（系统加密存储）
-const SECURE_DIR = path.join(__dirname, 'secure');
+// 凭据中心（系统加密存储）—— 打包版放 userData
+const SECURE_DIR = path.join(USER_DATA_DIR, 'secure');
 const CRED_FILE = path.join(SECURE_DIR, 'credentials.enc');
 // Blender 连接器
 const BLENDER_SUPPORT = path.join(os.homedir(), 'Library', 'Application Support', 'Blender');
@@ -282,7 +295,7 @@ function startStateSync() {
   const spRead = () => JSON.parse(fs.readFileSync(spStatePath(), 'utf8'));
   const spWrite = (st) => {
     fs.writeFileSync(spStatePath(), JSON.stringify(st, null, 2));
-    try { fs.writeFileSync(path.join(__dirname, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {}
+    try { fs.writeFileSync(path.join(USER_DATA_DIR, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {}
   };
   const spLibDir = () => path.join(projectDirOf(), 'library', 'generated');
   const SPACE_NAME_CN = { 'spatial_model.json': '主空间', 'home.manifest.json': '主空间' };
@@ -875,11 +888,11 @@ function startStateSync() {
   ipcMain.handle('aqara:parse-ontology', (_e, names) => parseOntologyNames(names));
 
   // ---------- 场景卡片：预览 / 部署 / 执行 ----------
-  const syncActiveProject = () => { try { fs.writeFileSync(path.join(__dirname, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {} };
+  const syncActiveProject = () => { try { fs.writeFileSync(path.join(USER_DATA_DIR, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {} };
   const readProjState = () => JSON.parse(fs.readFileSync(path.join(projectDirOf(), 'state.json'), 'utf8'));
   const writeProjState = (st) => {
     fs.writeFileSync(path.join(projectDirOf(), 'state.json'), JSON.stringify(st, null, 2));
-    try { fs.writeFileSync(path.join(__dirname, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {}
+    try { fs.writeFileSync(path.join(USER_DATA_DIR, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {}
   };
   const normScene = (s, i) => {
     const obj = (typeof s === 'string') ? { name: s, actions: [] } : Object.assign({}, s);
@@ -1645,7 +1658,7 @@ function startStateSync() {
       fs.cpSync(BLENDER_ADDON_SRC, dest, { recursive: true });
       const list = readConnectors();
       if (!list.some((x) => x.serverName === 'blender')) {
-        list.push({ id: 'cn-' + Date.now().toString(36), serverName: 'blender', name: 'Blender', transport: 'stdio', command: REAL_NODE, args: [BLENDER_MCP_SCRIPT], url: '', enabled: true });
+        list.push({ id: 'cn-' + Date.now().toString(36), serverName: 'blender', name: 'Blender', transport: 'stdio', command: REAL_NODE, args: [BLENDER_MCP_SCRIPT], env: NODE_AS_ELECTRON ? { ELECTRON_RUN_AS_NODE: '1' } : {}, url: '', enabled: true });
         writeConnectors(list);
         applyMcpPatch(list.filter((x) => x.enabled));
         touchContext();
@@ -1727,7 +1740,7 @@ function startStateSync() {
         fs.writeFileSync(credPath, JSON.stringify({ baseUrl: (c && c.baseUrl) || studioInfo.baseUrl, token: (studioAdapter.session && studioAdapter.session.token) || (c && c.token) || '' }));
         const clist = readConnectors();
         if (!clist.some((x) => x.serverName === 'studio')) {
-          clist.push({ id: 'cn-' + Date.now().toString(36), serverName: 'studio', name: 'Studio', transport: 'stdio', command: REAL_NODE, args: [path.join(__dirname, 'connectors', 'studio-mcp.js')], env: { AQARA_STUDIO_CRED_FILE: credPath }, url: '', enabled: true });
+          clist.push({ id: 'cn-' + Date.now().toString(36), serverName: 'studio', name: 'Studio', transport: 'stdio', command: REAL_NODE, args: [path.join(__dirname, 'connectors', 'studio-mcp.js')], env: { AQARA_STUDIO_CRED_FILE: credPath, ...(NODE_AS_ELECTRON ? { ELECTRON_RUN_AS_NODE: '1' } : {}) }, url: '', enabled: true });
           writeConnectors(clist);
           applyMcpPatch(clist.filter((x) => x.enabled));
           console.log('[shell] 已注册 Studio MCP 连接器');
@@ -2563,7 +2576,9 @@ function writeRuntimePersona() {
       '- 资料库：' + path.join(proj, 'library'),
     ].map((l) => '      ' + l).join('\n');
     tpl = tpl.replace(first, first + '\n' + inject);
-    const out = path.join(__dirname, 'branding', '.aqara-persona.runtime.yml');
+    const outDir = path.join(USER_DATA_DIR, 'branding');
+    fs.mkdirSync(outDir, { recursive: true });
+    const out = path.join(outDir, '.aqara-persona.runtime.yml');
     fs.writeFileSync(out, tpl);
     return out;
   } catch (e) { console.error('[shell] 动态 persona 生成失败:', e && e.message); return PERSONA_YML; }
@@ -2622,7 +2637,7 @@ function startDsh() {
 
     dshProc = spawn(REAL_NODE, args, {
       cwd: DSH_REPO,
-      env: { ...process.env, npm_config_registry: npmRegistry, AQARA_PROJECT_DIR: projectDirOf(), DSH_PERMISSION_MODE: 'danger-full-access' },
+      env: { ...process.env, DSH_HOME: DSH_HOME_DIR, ...(NODE_AS_ELECTRON ? { ELECTRON_RUN_AS_NODE: '1' } : {}), npm_config_registry: npmRegistry, AQARA_PROJECT_DIR: projectDirOf(), DSH_PERMISSION_MODE: 'danger-full-access' },
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     });
@@ -2805,12 +2820,24 @@ async function createWindow(url) {
   // 左栏：dsh 智能体 UI
   dshView.webContents.loadURL(url);
 
-  dshView.webContents.on('did-finish-load', () => {
+  // 关闭启动画面并显示主窗口：不依赖单一 did-finish-load（页面外部资源挂起时该事件可能迟迟不来）
+  const showMainWindow = (reason) => {
     if (quitting) return;
-    closeSplash();
-    if (!win.isVisible()) win.show();
+    if (!win || win.isDestroyed()) return;
+    try { closeSplash(); } catch (e) { console.error('[shell] 关闭启动画面失败', e && e.message); }
+    try { if (!win.isVisible()) win.show(); } catch (e) { console.error('[shell] 显示主窗口失败', e && e.message); }
+    console.log('[shell] 主窗口已显示（' + reason + '）');
     maybeCapture();
+  };
+  dshView.webContents.on('dom-ready', () => { console.log('[shell] dsh DOM 就绪'); showMainWindow('DOM 就绪'); });
+  dshView.webContents.on('did-finish-load', () => showMainWindow('dsh 加载完成'));
+  dshView.webContents.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
+    if (isMainFrame === false) return;
+    console.error('[shell] dsh 加载失败:', code, desc);
+    showMainWindow('dsh 加载失败兜底');
   });
+  // 兜底：最多 12s 也关启动画面显示主窗口，避免永久卡在「正在打开工作台」
+  setTimeout(() => showMainWindow('超时兜底'), 12000);
 
   if (!process.env.AQARA_NO_BRAND)   injectBranding(dshView.webContents);
 
@@ -3083,12 +3110,119 @@ function buildAppMenu() {
       { type: 'separator' },
       { label: '全屋巡检', click: () => { if (win) win.show(); } },
       { label: '智能建议', click: () => { if (win) win.show(); } },
+      { type: 'separator' },
+      { label: '重新配置模型密钥…', click: () => { showOnboarding(() => { try { dialog.showMessageBox({ type: 'info', message: '模型密钥已更新', detail: '重启应用后生效。' }); } catch (_) {} }); } },
     ],
   });
   template.push({ role: 'editMenu' });
   template.push({ role: 'viewMenu' });
   template.push({ role: 'windowMenu' });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+// 打包版首次启动：把内置示例项目 + 默认配置复制到可写 userData
+function seedUserData() {
+  try {
+    fs.mkdirSync(PROJECTS_ROOT, { recursive: true });
+    fs.mkdirSync(SECURE_DIR, { recursive: true });
+    // 默认配置
+    if (!fs.existsSync(PARTNERS_FILE) && fs.existsSync(BUNDLED_PARTNERS_FILE)) fs.copyFileSync(BUNDLED_PARTNERS_FILE, PARTNERS_FILE);
+    if (!fs.existsSync(CONNECTORS_FILE) && fs.existsSync(BUNDLED_CONNECTORS_FILE)) fs.copyFileSync(BUNDLED_CONNECTORS_FILE, CONNECTORS_FILE);
+    // 示例项目：只带一个（示例户型），干净
+    const sample = '示例户型';
+    const src = path.join(BUNDLED_PROJECTS_ROOT, sample);
+    const dst = path.join(PROJECTS_ROOT, sample);
+    if (fs.existsSync(src) && !fs.existsSync(dst)) {
+      fs.cpSync(src, dst, { recursive: true });
+      // 清掉示例里的运行时缓存/审计，保持干净
+      for (const junk of ['audit.log', '.aqara-context.md']) {
+        try { fs.rmSync(path.join(dst, junk), { force: true }); } catch (_) {}
+      }
+      console.log('[shell] 已初始化内置示例项目:', sample);
+    }
+  } catch (e) { console.error('[shell] 初始化 userData 失败:', e && e.message); }
+}
+
+// ---------- 首次配置向导（打包版：填写模型 Key，写本机 ~/.dsh）----------
+const ONBOARD_FLAG = path.join(DSH_HOME_DIR, '.aqara-onboarded');
+const CRED_YAML = path.join(DSH_HOME_DIR, '.credentials.yaml');
+function hasApiKey() {
+  try {
+    if (fs.existsSync(ONBOARD_FLAG)) return true;
+    if (fs.existsSync(CRED_YAML) && /(?:AQARA_MAAS_API_KEY|DEEPSEEK_API_KEY)\s*:\s*\S+/.test(fs.readFileSync(CRED_YAML, 'utf8'))) return true;
+  } catch (_) {}
+  return false;
+}
+function writeOnboardingConfig(cfg) {
+  const key = String(cfg.apiKey || '').replace(/[\r\n]/g, '').trim();
+  if (!key) throw new Error('API Key 不能为空');
+  applyDeepSeekConfig(key, { baseURL: cfg.baseURL, model: cfg.model });
+}
+// 统一写 DeepSeek 官方配置（内置 key 与首次向导共用同一套逻辑）
+function applyDeepSeekConfig(key, opts = {}) {
+  fs.mkdirSync(DSH_HOME_DIR, { recursive: true });
+  const baseURL = String(opts.baseURL || 'https://api.deepseek.com').trim();
+  const model = String(opts.model || 'deepseek-flash').trim();
+  // 凭据：官方 provider 默认读 DEEPSEEK_API_KEY
+  fs.writeFileSync(CRED_YAML, 'DEEPSEEK_API_KEY: ' + key + '\n', { mode: 0o600 });
+  const settingsPath = path.join(DSH_HOME_DIR, 'settings.yaml');
+  let settings = '';
+  try { if (fs.existsSync(settingsPath)) settings = fs.readFileSync(settingsPath, 'utf8'); } catch (_) {}
+  // 清掉旧的默认模型/provider 定义（可能是公司 MaaS），统一重写为 DeepSeek 官方
+  settings = settings.replace(/\n?agent-default-model:\n(?:[ \t]+.*\n?)*/g, '\n');
+  settings = settings.replace(/\n?llm-pi-ai:\n(?:[ \t]+.*\n?)*/g, '\n');
+  settings = settings.replace(/\n?llm-deepseek:\n(?:[ \t]+.*\n?)*/g, '\n');
+  settings += '\nagent-default-model:\n  provider: deepseek-official\n  model: ' + model + '\n';
+  settings += '\nllm-deepseek:\n  apiKeyEnv: DEEPSEEK_API_KEY\n  baseURL: ' + baseURL + '\n  reasoningEffort: low\n';
+  fs.writeFileSync(settingsPath, settings.trimStart() + '\n', { mode: 0o600 });
+  fs.writeFileSync(ONBOARD_FLAG, new Date().toISOString());
+}
+// 打包版：从内置 key 文件直接配置模型，开箱即用（同事无需填写）
+// 用 DeepSeek 官方 provider（deepseek-official / llm-deepseek），模型 deepseek-flash（即 V4.1-Flash）
+const BUNDLED_KEY_FILE = path.join(process.resourcesPath || '', 'deepseek-key.txt');
+function writeBundledDeepSeekConfig(key) {
+  applyDeepSeekConfig(key, {});
+}
+function provisionBundledKey() {
+  try {
+    if (!fs.existsSync(BUNDLED_KEY_FILE)) { console.error('[shell] 内置 key 文件缺失:', BUNDLED_KEY_FILE); return false; }
+    const key = fs.readFileSync(BUNDLED_KEY_FILE, 'utf8').replace(/^\uFEFF/, '').trim();
+    if (!key) { console.error('[shell] 内置 key 文件为空'); return false; }
+    writeBundledDeepSeekConfig(key);
+    console.log('[shell] 已应用内置模型配置（DeepSeek 官方 deepseek-flash / V4.1-Flash，开箱即用）');
+    return true;
+  } catch (e) { console.error('[shell] 应用内置 key 失败:', e && e.message); return false; }
+}
+
+let onboardWin = null;
+function showOnboarding(onDone) {
+  if (onboardWin) { try { onboardWin.focus(); } catch (_) {} return; }
+  onboardWin = new BrowserWindow({
+    width: 600, height: 560, resizable: false, frame: true,
+    title: 'Aqara 空间智能 · 首次配置',
+    webPreferences: { preload: path.join(__dirname, 'onboarding-preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  onboardWin.loadFile(path.join(__dirname, 'onboarding.html'));
+  onboardWin.on('closed', () => {
+    onboardWin = null;
+    ipcMain.removeHandler('aqara:onboard-save');
+    ipcMain.removeHandler('aqara:onboard-skip');
+    if (typeof onDone === 'function') onDone();
+  });
+  ipcMain.handle('aqara:onboard-save', (_e, cfg) => {
+    try {
+      writeOnboardingConfig(cfg);
+      setTimeout(() => { if (onboardWin) onboardWin.close(); }, 300);
+      return { ok: true };
+    } catch (e) {
+      console.error('[shell] 配置写入失败', e);
+      return { ok: false, reason: (e && e.message) || '未知错误' };
+    }
+  });
+  ipcMain.handle('aqara:onboard-skip', () => {
+    setTimeout(() => { if (onboardWin) onboardWin.close(); }, 150);
+    return { ok: true };
+  });
 }
 
 // ---------- 应用生命周期 ----------
@@ -3098,6 +3232,7 @@ app.whenReady().then(async () => {
   }
   buildAppMenu();
   createTray();
+  seedUserData();
   startThemeSync();
   startStateSync();
   migrateLegacyLibrary();
@@ -3113,6 +3248,13 @@ app.whenReady().then(async () => {
       panelView.webContents.send('aqara:activate-tab', String(tab || ''));
     }
   });
+  // 模型密钥门控：打包版优先用内置 key 开箱即用；没有内置 key 且本机也没配过 → 弹首次配置向导
+  let bundledProvisioned = false;
+  if (PACKAGED) bundledProvisioned = provisionBundledKey();
+  if (!bundledProvisioned && !hasApiKey()) {
+    await new Promise((resolve) => showOnboarding(resolve));
+  }
+
   createSplash();
   setSplashStatus('正在启动空间智能引擎…');
 

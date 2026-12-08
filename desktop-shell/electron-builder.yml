@@ -1,0 +1,51 @@
+appId: com.aqara.spaceintelligence
+productName: Aqara 空间智能
+copyright: Copyright © 2026 Aqara
+
+directories:
+  app: /Users/admin/aqara-stage/app
+  output: /Users/admin/aqara-stage/out
+
+asar: true
+electronVersion: "45.4.1"
+npmRebuild: false
+
+files:
+  - "**/*"
+  - "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}"
+  - "!**/node_modules/{.bin,.github}/**"
+  - "!secure/**"
+  - "!projects/**"
+  - "!designer-skeleton/node_modules/**"
+  - "!designer-skeleton/dist/**"
+  - "!**/*.map"
+
+# harness 及其依赖（含 pnpm node_modules）体积大且含多层 node_modules，
+# 用 afterPack 钩子整棵复制（extraResources 会默认忽略 node_modules 目录）
+afterPack: scripts/afterPack.js
+
+extraResources:
+  # 打包版运行时：真实 node 二进制（内嵌 node，同事机器免装 node）
+  - from: /Users/admin/aqara-stage/resources/node
+    to: node
+  # 打包版内置模型密钥（DeepSeek 官方）。仅随包分发、不入 Git；缺失时改为首次启动弹向导
+  - from: /Users/admin/aqara-stage/resources/deepseek-key.txt
+    to: deepseek-key.txt
+
+mac:
+  target: dmg
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  identity: null
+
+dmg:
+  iconSize: 80
+  contents:
+    - x: 140
+      y: 220
+    - x: 420
+      y: 220
+      type: link
+      path: /Applications
+
+artifactName: "Aqara空间智能-${version}-mac.${ext}"
