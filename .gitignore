@@ -27,3 +27,7 @@ desktop-shell/projects/*/recommendation.json
 desktop-shell/projects/*/spatial_graph.json
 desktop-shell/projects/*/json.*.json
 desktop-shell/projects/*/空间方案-*.md
+
+# Python 缓存产物
+__pycache__/
+*.pyc
