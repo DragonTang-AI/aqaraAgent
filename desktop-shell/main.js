@@ -22,6 +22,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
+const floorplanVectorLib = require('./lib/floorplan-vector');
 
 app.setName('Aqara 空间智能');
 
@@ -1161,12 +1162,14 @@ function startStateSync() {
 
   // 轮询项目产物目录：出现新的 floorplan_*.json 就通知面板渲染 2D（Agent 通过 MCP 生成时也能自动出图）
   const seenFloorplans = new Set();
+  const seenFloorplanVectors = new Set();
   let floorplanTimer = null;
   const scanFloorplans = () => {
     try {
       const dir = path.join(libraryDir(), 'generated');
       if (!fs.existsSync(dir)) return;
-      const names = fs.readdirSync(dir).filter((n) => /^floorplan_.*\.json$/.test(n) && !/_graph\.json$/.test(n));
+      try { scanVectorFloorplans(dir); } catch (_) {}
+      const names = fs.readdirSync(dir).filter((n) => /^floorplan_.*\.json$/.test(n) && !/_graph\.json$/.test(n) && !/floorplan[_-]?vector/i.test(n));
       if (!seenFloorplans.size) { names.forEach((n) => seenFloorplans.add(n)); return; }  // 首次只登记，不弹
       for (const n of names) {
         if (seenFloorplans.has(n)) continue;
@@ -1189,6 +1192,29 @@ function startStateSync() {
       }
     } catch (_) {}
   };
+  // 侦测 SKILL 产出的 floorplan-vector/1 JSON → 自动转成内部模型并渲染 3D
+  function scanVectorFloorplans(dir) {
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => /floorplan[_-]?vector.*\.json$/i.test(n) && !/_graph\.json$/i.test(n)); } catch (_) { return; }
+    for (const n of names) {
+      const abs = path.join(dir, n);
+      let sig = n;
+      try { sig = n + ':' + fs.statSync(abs).mtimeMs; } catch (_) {}
+      if (seenFloorplanVectors.has(sig)) continue;
+      seenFloorplanVectors.add(sig);
+      try {
+        const vec = JSON.parse(fs.readFileSync(abs, 'utf8'));
+        if (!vec || vec.schema !== 'floorplan-vector/1') continue;
+        const saved = convertVectorToFloorplan(vec, { srcName: n, sourcePath: abs });
+        try { seenFloorplans.add(path.basename(saved.modelFile)); } catch (_) {}
+        console.log('[floorplan] SKILL vector 已转换 →', saved.modelFile);
+        if (panelView && !panelView.webContents.isDestroyed()) {
+          panelView.webContents.send('aqara:floorplan-ready', saved);
+          try { panelView.webContents.send('aqara:activate-tab', 'twin'); } catch (_) {}
+        }
+      } catch (e) { console.log('[floorplan] vector 转换失败', n, e && e.message); }
+    }
+  }
   const watchFloorplan = () => {
     seenFloorplans.clear();
     scanFloorplans();
@@ -1348,6 +1374,27 @@ function startStateSync() {
     writeProjState(st);
     return { modelFile: 'generated/' + mf, graphFile: 'generated/' + gf, rooms: (lv0.rooms || []).length, walls: (lv0.walls || []).length, doors: (lv0.doors || []).length, windows: (lv0.windows || []).length, mmPerPixel: (meta && meta.scale && meta.scale.mm_per_pixel) || ratio };
   };
+  // SKILL(floorplan-vector/1) → 内部 spatial_model → persist（注册空间、触发 3D/2D 渲染）
+  function convertVectorToFloorplan(vec, opts = {}) {
+    const built = floorplanVectorLib.buildModelFromVector(vec, { defaultRatio: defaultPlanRatio() });
+    const saved = persistFloorplan(built.model, built.meta, built.mmPerPx, opts.srcName || 'SKILL 矢量化', {
+      estimated: !(vec.scale && vec.scale.mm_per_px), sourcePath: opts.sourcePath || '', spaceId: opts.spaceId || '',
+    });
+    saved.summary = { rooms: saved.rooms, walls: saved.walls, doors: saved.doors, windows: saved.windows, imageSize: (built.meta && built.meta.imageSize) || null, mmPerPixel: saved.mmPerPixel };
+    return saved;
+  }
+  ipcMain.handle('aqara:floorplan-from-vector', async (_e, p) => {
+    try {
+      let vec = p && p.vector;
+      const srcPath = (p && p.path) || '';
+      if (!vec && srcPath) { if (!fs.existsSync(srcPath)) return { ok: false, reason: '找不到 vector JSON' }; vec = JSON.parse(fs.readFileSync(srcPath, 'utf8')); }
+      if (!vec || vec.schema !== 'floorplan-vector/1') return { ok: false, reason: '不是 floorplan-vector/1 格式' };
+      const saved = convertVectorToFloorplan(vec, { srcName: (p && p.srcName) || (srcPath && path.basename(srcPath)) || 'SKILL', sourcePath: (p && p.sourcePath) || srcPath, spaceId: (p && p.spaceId) || '' });
+      auditLog({ method: 'floorplan.fromVector', params: { levels: (vec.levels || []).length, path: srcPath && path.basename(srcPath) }, ok: true });
+      if (panelView && !panelView.webContents.isDestroyed()) { panelView.webContents.send('aqara:floorplan-ready', saved); try { panelView.webContents.send('aqara:activate-tab', 'twin'); } catch (_) {} }
+      return { ok: true, ...saved };
+    } catch (e) { auditLog({ method: 'floorplan.fromVector', params: p, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
+  });
 
   // 对话里粘贴户型图 → 自动识别、生成 model + 图谱，并让右侧渲染 2D
   ipcMain.handle('aqara:floorplan-auto', async (_e, p) => {

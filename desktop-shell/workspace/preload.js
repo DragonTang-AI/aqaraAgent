@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('aqara', {
   onFloorplanReady: (cb) => { ipcRenderer.on('aqara:floorplan-ready', (_e, d) => { try { cb(d); } catch (_) {} }); },
   floorplanVectorize: (p) => ipcRenderer.invoke('aqara:floorplan-vectorize', p),
   floorplanRefine: (p) => ipcRenderer.invoke('aqara:floorplan-refine', p),
+  floorplanFromVector: (p) => ipcRenderer.invoke('aqara:floorplan-from-vector', p),
   imageInfo: (p) => ipcRenderer.invoke('aqara:image-info', p),
   listSpaces: () => ipcRenderer.invoke('aqara:list-spaces'),
   setSpace: (id) => ipcRenderer.invoke('aqara:set-space', id),

@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Portable editable floor plan, version 1",
+  "type": "object",
+  "required": ["schema", "image", "levels"],
+  "properties": {
+    "schema": {"const": "floorplan-vector/1"},
+    "image": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1}
+      }
+    },
+    "scale": {
+      "type": "object",
+      "required": ["mm_per_px", "source"],
+      "properties": {
+        "mm_per_px": {"type": "number", "exclusiveMinimum": 0},
+        "source": {"type": "string", "pattern": "\\S"}
+      }
+    },
+    "notes": {"type": "array", "items": {"type": "string"}},
+    "levels": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/level"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"},
+    "point": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
+    "node": {
+      "type": "object",
+      "required": ["id", "xy"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "xy": {"$ref": "#/$defs/point"}}
+    },
+    "wall": {
+      "type": "object",
+      "required": ["id", "nodes"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "nodes": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "kind": {"enum": ["wall", "glass", "column_face", "separator"]},
+        "wall_group": {"$ref": "#/$defs/id"},
+        "thickness": {"type": "number"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "wall"}}},
+          "then": {"properties": {"thickness": {"exclusiveMinimum": 0}}}
+        },
+        {
+          "if": {"required": ["kind"], "properties": {"kind": {"const": "glass"}}},
+          "then": {"properties": {"thickness": {"minimum": 0}}, "not": {"required": ["wall_group"]}}
+        },
+        {
+          "if": {"required": ["kind"], "properties": {"kind": {"enum": ["separator", "column_face"]}}},
+          "then": {"properties": {"thickness": {"const": 0}}, "not": {"required": ["wall_group"]}}
+        }
+      ]
+    },
+    "opening": {
+      "type": "object",
+      "required": ["id", "kind", "host", "center", "width"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"enum": ["door", "window", "bay_window", "opening"]},
+        "host": {"$ref": "#/$defs/id"},
+        "center": {"$ref": "#/$defs/point"},
+        "width": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "room": {
+      "type": "object",
+      "required": ["id", "name", "boundary"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"type": "string", "pattern": "\\S"},
+        "boundary": {"type": "array", "minItems": 3, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "label": {"$ref": "#/$defs/point"}
+      }
+    },
+    "column": {
+      "type": "object",
+      "required": ["id", "boundary"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "boundary": {"type": "array", "minItems": 3, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}}
+      }
+    },
+    "arc": {
+      "type": "object",
+      "required": ["id", "nodes", "center"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "nodes": {"type": "array", "minItems": 3, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "center": {"$ref": "#/$defs/point"}
+      }
+    },
+    "level": {
+      "type": "object",
+      "required": ["id", "nodes", "walls", "openings", "rooms"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+        "walls": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/wall"}},
+        "openings": {"type": "array", "items": {"$ref": "#/$defs/opening"}},
+        "rooms": {"type": "array", "items": {"$ref": "#/$defs/room"}},
+        "columns": {"type": "array", "items": {"$ref": "#/$defs/column"}},
+        "arcs": {"type": "array", "items": {"$ref": "#/$defs/arc"}}
+      }
+    }
+  }
+}
