@@ -23,6 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const floorplanVectorLib = require('./lib/floorplan-vector');
+const memoryDistill = require('./lib/memory-distill');
 
 app.setName('Aqara 空间智能');
 
@@ -54,6 +55,9 @@ const PERSONA_YML = path.join(__dirname, 'branding', 'aqara-persona.yml');
 const PANEL_HTML = path.join(__dirname, 'workspace', 'index.html');
 const PANEL_PRELOAD = path.join(__dirname, 'workspace', 'preload.js');
 const SPLITTER_HTML = path.join(__dirname, 'workspace', 'splitter.html');
+// 独立页面（整窗覆盖对话区，如「搭子·技能·连接器」）
+const PARTNERS_HTML = path.join(__dirname, 'workspace', 'partners.html');
+const PARTNERS_PRELOAD = path.join(__dirname, 'workspace', 'partners-preload.js');
 const SPLITTER_PRELOAD = path.join(__dirname, 'workspace', 'splitter-preload.js');
 // 多项目：每个项目 = projects/<name>/ 目录（= dsh 工作区），state.json 在项目目录内
 // 打包版：可写数据放到 userData（app.asar 只读），首次启动从内置示例复制
@@ -113,9 +117,10 @@ function installBundledSkills() {
       const src = path.join(srcRoot, d.name);
       if (!fs.existsSync(path.join(src, 'SKILL.md'))) continue;
       const dest = path.join(SKILLS_DIR, d.name);
-      if (fs.existsSync(dest)) continue;
-      fs.cpSync(src, dest, { recursive: true });
-      console.log('[shell] 内置技能已安装 →', d.name);
+      // 同步覆盖：内置技能随产品迭代，旧安装机器也要能拿到更新（曾因跳过已存在目录导致升级不生效）
+      const existed = fs.existsSync(dest);
+      fs.cpSync(src, dest, { recursive: true, force: true });
+      console.log('[shell] 内置技能' + (existed ? '已同步 →' : '已安装 →'), d.name);
     }
   } catch (e) { console.error('[shell] 安装内置技能失败:', e && e.message); }
 }
@@ -126,9 +131,28 @@ const CRED_FILE = path.join(SECURE_DIR, 'credentials.enc');
 const BLENDER_SUPPORT = path.join(os.homedir(), 'Library', 'Application Support', 'Blender');
 const BLENDER_ADDON_SRC = path.join(__dirname, 'connectors', 'blender-addon');
 const BLENDER_MCP_SCRIPT = path.join(__dirname, 'connectors', 'blender-mcp.js');
-let currentProject = process.env.AQARA_PROJECT || '示例户型';
+let currentProject = restoreCurrentProject();
 function projectDirOf(name) { return path.join(PROJECTS_ROOT, name || currentProject); }
 function statePathOf(name) { return path.join(PROJECTS_ROOT, name || currentProject, 'state.json'); }
+// 启动时恢复上次项目（旧代码硬编码 '示例户型'，导致右栏总停在示例项目，与左栏实际工作区错位）
+function restoreCurrentProject() {
+  const ok = (n) => !!n && fs.existsSync(path.join(PROJECTS_ROOT, n, 'state.json'));
+  let saved = '';
+  try {
+    const f = path.join(USER_DATA_DIR, '.current-project');
+    if (fs.existsSync(f)) saved = path.basename(fs.readFileSync(f, 'utf8').trim());
+  } catch (_) {}
+  const env = process.env.AQARA_PROJECT || '';
+  if (ok(saved)) return saved;
+  if (ok(env)) return env;
+  try {
+    const first = fs.readdirSync(PROJECTS_ROOT, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && fs.existsSync(path.join(PROJECTS_ROOT, d.name, 'state.json')))
+      .map((d) => d.name)[0];
+    if (first) return first;
+  } catch (_) {}
+  return saved || env || '示例户型';
+}
 
 // ---------- 工作区数据（多项目 · state.json 驱动 + 实时监听）----------
 function readState(name) {
@@ -153,12 +177,180 @@ function defaultState(name) {
       { name: '客厅主灯', room: '客厅', status: 'ON', pos: [0, 1.2, 1] },
       { name: '人体存在传感器', room: '主卧', status: 'OK', pos: [-1.5, 1.0, -2.5] },
     ],
-    scenes: ['回家模式', '观影模式', '睡眠模式'],
+    // 不预置任何场景：标准场景/自动化属于「产物」，只有真正生成后才出现
+    scenes: [],
     automations: [],
     files: [],
     board: { todo: [], doing: [], done: [] },
     tasks: [],
   };
+}
+// 让 dsh 的工作区表严格对齐桌面端项目列表。
+// 两套数据原本各自独立（左栏是 dsh 自己的工作区表，右栏读 projects/ 目录），
+// 导致左栏混入 Downloads 下的孤岛工作区，与右栏项目数量/名称对不上。
+// 本函数只调整「工作区表」，不删除任何会话；原表整体备份，移出的项另存 orphans 文件可恢复。
+let wsSyncInited = false;
+// dsh 前端按会话 identity.cwd 匹配工作区；工作区 path 重绑时必须同步会话 cwd，
+// 否则会话会掉进「未分组」（曾因只改 path 未改 cwd 导致历史对话"消失"）。
+function syncSessionCwd(srcRoot, dstRoot) {
+  try {
+    const sp = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages', 'session_projcache.json');
+    if (!fs.existsSync(sp)) return 0;
+    const sd = JSON.parse(fs.readFileSync(sp, 'utf8'));
+    const sessions = (sd.tables && sd.tables.sessions) || {};
+    const srcAbs = path.resolve(srcRoot);
+    let n = 0;
+    for (const s of Object.values(sessions)) {
+      const idn = s && s.identity;
+      if (!idn || !idn.cwd) continue;
+      if (path.resolve(idn.cwd) === srcAbs) { idn.cwd = dstRoot; n++; }
+    }
+    if (n) { try { fs.copyFileSync(sp, sp + '.bak-cwd-' + Date.now()); } catch (_) {} fs.writeFileSync(sp, JSON.stringify(sd, null, 2)); }
+    if (n) console.log('[shell] 已同步会话 cwd →', dstRoot, '(' + n + ' 条)');
+    return n;
+  } catch (e) { console.error('[shell] 同步会话 cwd 失败:', e && e.message); return 0; }
+}
+// 全局对账：dsh 前端按 workspace.sessionIds 展示会话；若会话的 cwd 已指向某工作区
+// 但未被登记进 sessionIds，就会掉进「未分组」（表现为"历史对话消失"）。
+// 本函数按 cwd 严格匹配补齐登记，不抢别的项目的会话。
+function reconcileWorkspaceSessions() {
+  try {
+    const base = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages');
+    const wpath = path.join(base, 'workspace.json');
+    const spath = path.join(base, 'session_projcache.json');
+    if (!fs.existsSync(wpath) || !fs.existsSync(spath)) return;
+    const wd = JSON.parse(fs.readFileSync(wpath, 'utf8'));
+    const sd = JSON.parse(fs.readFileSync(spath, 'utf8'));
+    const sessions = (sd.tables && sd.tables.sessions) || {};
+    const byCwd = new Map();
+    for (const [sid, s] of Object.entries(sessions)) {
+      const cwd = s && s.identity && s.identity.cwd;
+      if (!cwd) continue;
+      const k = path.resolve(cwd);
+      if (!byCwd.has(k)) byCwd.set(k, []);
+      byCwd.get(k).push(sid);
+    }
+    let changed = 0;
+    for (const w of Object.values((wd.tables && wd.tables.workspaces) || {})) {
+      if (!w || !w.path) continue;
+      const want = byCwd.get(path.resolve(w.path)) || [];
+      const have = new Set(w.sessionIds || []);
+      for (const sid of want) {
+        if (have.has(sid)) continue;
+        (w.sessionIds = w.sessionIds || []).push(sid);
+        have.add(sid);
+        changed++;
+      }
+    }
+    if (changed) {
+      try { fs.copyFileSync(wpath, wpath + '.bak-reconcile-' + Date.now()); } catch (_) {}
+      fs.writeFileSync(wpath, JSON.stringify(wd, null, 2));
+      console.log('[shell] 会话归位对账：补登记', changed, '条');
+    }
+  } catch (e) { console.error('[shell] 会话归位对账失败:', e && e.message); }
+}
+// ---------- 区外工作区 → 正式项目（接管）----------
+// 左栏「+」新建的工作区会落在项目区外（常见于 ~/Downloads 或其它目录）。
+// 这里把它复制进 projects/ 并重绑路径（保留历史会话），使其成为一等项目。
+// 同名项目已存在时不再复制，直接重绑到已有项目 —— 否则每次接管都会产生 -2/-3 副本。
+const ADOPT_MAX_BYTES = 100 * 1024 * 1024;
+function dirSizeLimited(dir, limit) {
+  let total = 0;
+  const walk = (p2) => {
+    if (total > limit) return;
+    let ents = [];
+    try { ents = fs.readdirSync(p2, { withFileTypes: true }); } catch (_) { return; }
+    for (const e of ents) {
+      if (total > limit) return;
+      const fp = path.join(p2, e.name);
+      if (e.isDirectory()) walk(fp);
+      else { try { total += fs.statSync(fp).size; } catch (_) {} }
+    }
+  };
+  walk(dir);
+  return total;
+}
+// 返回接管的项目名；不需要/无法接管时返回 ''
+function adoptWorkspaceEntry(w) {
+  try {
+    if (!w || !w.path) return '';
+    const src = path.resolve(w.path);
+    const base = path.resolve(PROJECTS_ROOT);
+    if (path.dirname(src) === base) return '';           // 已经在项目区
+    if (src === base || src.startsWith(base + path.sep)) return '';   // 别把项目区自己复制一遍
+    if (!fs.existsSync(src) || !fs.statSync(src).isDirectory()) return '';
+    const nm = path.basename(src) || '导入项目';
+    const existing = path.join(base, nm);
+    if (fs.existsSync(path.join(existing, 'state.json'))) {
+      if (path.resolve(existing) === src) return '';
+      w.path = existing; w.title = nm; w.updatedAt = new Date().toISOString();
+      syncSessionCwd(src, existing);
+      console.log('[shell] 区外工作区重绑到已有项目 →', nm, '（原目录：' + src + '）');
+      return nm;
+    }
+    if (dirSizeLimited(src, ADOPT_MAX_BYTES + 1) > ADOPT_MAX_BYTES) return '';   // 太大 → 交给手动导入
+    let name = nm, i = 2;
+    while (fs.existsSync(path.join(base, name))) name = nm + '-' + i++;
+    const dst = path.join(base, name);
+    fs.mkdirSync(dst, { recursive: true });
+    try { fs.cpSync(src, dst, { recursive: true, force: false, errorOnExist: false }); } catch (_) {}
+    if (!fs.existsSync(path.join(dst, 'state.json'))) {
+      fs.writeFileSync(path.join(dst, 'state.json'), JSON.stringify(defaultState(name), null, 2));
+    }
+    w.path = dst; w.title = name; w.updatedAt = new Date().toISOString();
+    syncSessionCwd(src, dst);
+    console.log('[shell] 区外工作区已接管为项目 →', name, '（原目录保留：' + src + '）');
+    return name;
+  } catch (e) { console.error('[shell] 接管工作区失败:', e && e.message); return ''; }
+}
+
+function syncDshWorkspaces() {
+  try {
+    const p = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages', 'workspace.json');
+    if (!fs.existsSync(p)) return;
+    try { fs.copyFileSync(p, p + '.bak-sync-' + Date.now()); } catch (_) {}
+    const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+    d.tables = d.tables || {};
+    const ws = d.tables.workspaces || (d.tables.workspaces = {});
+    d.global = d.global || {};
+    d.global.workspaceIds = Array.isArray(d.global.workspaceIds) ? d.global.workspaceIds : [];
+    const names = listProjects();
+    const want = new Set(names.map((n) => path.resolve(projectDirOf(n))));
+    // 1) 不在项目区的工作区：小目录自动「接管」为正式项目（复制 + 重绑，保留会话），
+    //    大目录才移出到 orphans 等用户手动导入。这样左栏「+」建到 Downloads 也不会再跑偏。
+    // 接管逻辑见模块级 adoptWorkspaceEntry（运行期新建工作区也复用它）
+    const adoptExternal = (w) => !!adoptWorkspaceEntry(w);
+    const orphans = {};
+    for (const [id, w] of Object.entries(ws)) {
+      const wp = w && w.path ? path.resolve(w.path) : '';
+      if (want.has(wp)) continue;
+      if (adoptExternal(w)) continue;
+      orphans[id] = w;
+      delete ws[id];
+      d.global.workspaceIds = d.global.workspaceIds.filter((x) => x !== id);
+    }
+    if (Object.keys(orphans).length) {
+      const op = path.join(path.dirname(p), 'workspace.orphans.json');
+      let old = {};
+      try { old = JSON.parse(fs.readFileSync(op, 'utf8')); } catch (_) {}
+      fs.writeFileSync(op, JSON.stringify(Object.assign({}, old, orphans), null, 2));
+      console.log('[shell] dsh 工作区移出（已存 workspace.orphans.json）:', Object.keys(orphans).length, '个');
+    }
+    // 2) 补上桌面端有、dsh 表里缺的项目
+    for (const n of names) {
+      const wp = path.resolve(projectDirOf(n));
+      if (Object.values(ws).some((w) => w && w.path && path.resolve(w.path) === wp)) continue;
+      const id = require('node:crypto').randomUUID();
+      const now = new Date().toISOString();
+      ws[id] = { path: wp, title: n, sessionIds: [], createdAt: now, updatedAt: now };
+      d.global.workspaceIds.push(id);
+    }
+    // 3) 标题跟随项目名
+    for (const w of Object.values(ws)) { if (w && w.path) w.title = path.basename(w.path); }
+    fs.writeFileSync(p, JSON.stringify(d, null, 2));
+    wsSyncInited = false;   // 体积/时间戳变了，让联动轮询重新取基线
+    console.log('[shell] dsh 工作区已对齐项目列表:', names.length, '个');
+  } catch (e) { console.error('[shell] 同步 dsh 工作区失败:', e && e.message); }
 }
 function registerDshWorkspace(dir, title) {
   try {
@@ -171,6 +363,19 @@ function registerDshWorkspace(dir, title) {
     d.global.workspaceIds.push(wid);
     fs.writeFileSync(p, JSON.stringify(d, null, 2));
   } catch (e) { console.error('[shell] 注册 dsh 工作区失败:', e && e.message); }
+}
+// 从 dsh 工作区注册表里移除一个已删项目的目录（只移除登记，不动任何会话数据）
+function unregisterDshWorkspace(dir) {
+  try {
+    const p = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages', 'workspace.json');
+    if (!fs.existsSync(p)) return;
+    const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+    const dead = Object.entries(d.tables.workspaces).filter(([, w]) => w && w.path === dir).map(([id]) => id);
+    if (!dead.length) return;
+    for (const id of dead) delete d.tables.workspaces[id];
+    if (Array.isArray(d.global.workspaceIds)) d.global.workspaceIds = d.global.workspaceIds.filter((id) => !dead.includes(id));
+    fs.writeFileSync(p, JSON.stringify(d, null, 2));
+  } catch (e) { console.error('[shell] 注销 dsh 工作区失败:', e && e.message); }
 }
 function switchDshWorkspace(title) {
   if (!dshView || dshView.webContents.isDestroyed()) return;
@@ -507,12 +712,134 @@ function startStateSync() {
     lastMtime = -1;
     sendState(name);
     switchDshWorkspace(name);
+    focusPanelForProject();
     touchContext();
     try { if (__syncActiveProject) __syncActiveProject(); } catch (_) {}
     try { if (__watchFloorplan) __watchFloorplan(); } catch (_) {}
     console.log('[shell] 切换项目 →', name);
     return { ok: true, current: name };
   });
+  // 删除项目：只允许删 projects/ 下的真实项目（白名单 + 路径解析双重校验，绝不允许越界）
+  ipcMain.handle('aqara:delete-project', (_e, name) => {
+    const n = String(name || '').trim();
+    if (!n) return { ok: false, reason: 'empty' };
+    const all = listProjects();
+    if (!all.includes(n)) return { ok: false, reason: 'not-found' };      // 只认列表里的项目名
+    if (all.length <= 1) return { ok: false, reason: 'last-one' };         // 至少保留一个项目
+    const real = path.resolve(projectDirOf(n));
+    const base = path.resolve(PROJECTS_ROOT);
+    // 必须直接位于 projects/ 下且不等于 projects/ 本身（防 name 带 ../ 或绝对路径）
+    if (real === base || path.dirname(real) !== base) return { ok: false, reason: 'unsafe-path' };
+    try {
+      fs.rmSync(real, { recursive: true, force: true });
+    } catch (e) { return { ok: false, reason: 'remove-failed: ' + (e && e.message) }; }
+    unregisterDshWorkspace(real);
+    // 删的是当前项目 → 自动切到剩下的第一个，避免右栏停留在已删项目
+    let switched = false;
+    if (currentProject === n) {
+      const next = listProjects()[0] || '';
+      if (next) {
+        currentProject = next;
+        lastMtime = -1;
+        sendState(next);
+        switchDshWorkspace(next);
+        touchContext();
+        try { if (__syncActiveProject) __syncActiveProject(); } catch (_) {}
+        try { if (__watchFloorplan) __watchFloorplan(); } catch (_) {}
+        switched = true;
+      }
+    }
+    console.log('[shell] 删除项目 →', n, switched ? '（已切到 ' + currentProject + '）' : '');
+    return { ok: true, projects: listProjects(), current: currentProject };
+  });
+
+  // 选择要导入的外部目录（文件夹选择器）
+  ipcMain.handle('aqara:pick-import-dir', async () => {
+    try {
+      const r = await dialog.showOpenDialog({ title: '选择要导入为项目的文件夹', properties: ['openDirectory'] });
+      if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+      return { ok: true, path: r.filePaths[0] };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  // 列出可导入的外部目录（dsh 里有、但不在项目区的目录：含同步时移出的 orphans）
+  ipcMain.handle('aqara:list-importable', () => {
+    try {
+      const base = path.resolve(PROJECTS_ROOT);
+      const wp = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages', 'workspace.json');
+      const out = [];
+      const push = (w) => {
+        if (!w || !w.path) return;
+        const dir = path.resolve(w.path);
+        if (path.dirname(dir) === base) return;                 // 已在项目区
+        if (dir === base || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return;
+        if (out.some((x) => x.path === dir)) return;
+        out.push({ path: dir, title: w.title || path.basename(dir), sessions: (w.sessionIds || []).length });
+      };
+      if (fs.existsSync(wp)) {
+        const d = JSON.parse(fs.readFileSync(wp, 'utf8'));
+        Object.values((d.tables && d.tables.workspaces) || {}).forEach(push);
+      }
+      try {
+        const op = path.join(path.dirname(wp), 'workspace.orphans.json');
+        if (fs.existsSync(op)) Object.values(JSON.parse(fs.readFileSync(op, 'utf8')) || {}).forEach(push);
+      } catch (_) {}
+      return { ok: true, items: out };
+    } catch (e) { return { ok: false, reason: e && e.message, items: [] }; }
+  });
+
+  // 导入外部目录为项目：复制到 projects/<name>（不移动、不删原目录），并把 dsh 工作区指向新项目，
+  // 原工作区的会话（sessionIds）一并保留，所以历史对话不丢。
+  ipcMain.handle('aqara:import-project', (_e, opts) => {
+    try {
+      const src = path.resolve(String((opts && opts.srcPath) || ''));
+      if (!src || !fs.existsSync(src) || !fs.statSync(src).isDirectory()) return { ok: false, reason: 'not-found' };
+      const base = path.resolve(PROJECTS_ROOT);
+      if (src === base || path.dirname(src) === base) return { ok: false, reason: 'already-inside' };
+      // 自复制保护：源目录不能在新项目目录之内
+      const rawName = String((opts && opts.name) || path.basename(src)).trim().replace(/[\\/:*?"<>|]/g, '-');
+      let name = rawName || '导入项目';
+      let final = name, i = 2;
+      while (fs.existsSync(path.join(base, final))) { final = name + '-' + i; i++; }
+      const dst = path.join(base, final);
+      if (dst === src || src.startsWith(dst + path.sep)) return { ok: false, reason: 'unsafe-path' };
+      fs.cpSync(src, dst, { recursive: true, filter: (s) => !/\.DS_Store$/.test(String(s)) });
+      if (!fs.existsSync(path.join(dst, 'state.json'))) {
+        fs.writeFileSync(path.join(dst, 'state.json'), JSON.stringify(defaultState(final), null, 2));
+      }
+      try { buildProjectContext(final); } catch (_) {}
+      // 把 dsh 里指向原目录的工作区改指向新项目（保留 sessionIds → 历史会话跟着走）
+      let keptSessions = 0;
+      const wp = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages', 'workspace.json');
+      if (fs.existsSync(wp)) {
+        const d = JSON.parse(fs.readFileSync(wp, 'utf8'));
+        d.tables = d.tables || {};
+        const ws = d.tables.workspaces || (d.tables.workspaces = {});
+        d.global = d.global || {};
+        d.global.workspaceIds = Array.isArray(d.global.workspaceIds) ? d.global.workspaceIds : [];
+        let hit = false;
+        for (const w of Object.values(ws)) {
+          if (w && w.path && path.resolve(w.path) === src) {
+            keptSessions += (w.sessionIds || []).length;
+            w.path = dst; w.title = final; w.updatedAt = new Date().toISOString();
+            syncSessionCwd(src, dst);
+            hit = true;
+          }
+        }
+        if (!hit) {
+          const id = require('node:crypto').randomUUID();
+          const now = new Date().toISOString();
+          ws[id] = { path: dst, title: final, sessionIds: [], createdAt: now, updatedAt: now };
+          d.global.workspaceIds.push(id);
+        }
+        fs.writeFileSync(wp, JSON.stringify(d, null, 2));
+        wsSyncInited = false;
+      }
+      console.log('[shell] 导入项目 →', final, '| 保留会话:', keptSessions);
+      return { ok: true, name: final, projects: listProjects(), sessions: keptSessions };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
   ipcMain.handle('aqara:new-project', (_e, name) => {
     const n = String(name || '').trim();
     if (!n) return { ok: false, reason: 'empty' };
@@ -521,8 +848,17 @@ function startStateSync() {
     fs.writeFileSync(statePathOf(n), JSON.stringify(defaultState(n), null, 2));
     registerDshWorkspace(projectDirOf(n), n);
     try { buildProjectContext(n); } catch (_) {}
-    console.log('[shell] 新建项目 →', n);
-    return { ok: true, projects: listProjects() };
+    // 建完立刻切到新项目：否则右栏/场景卡片/Agent 上下文还停留在上一个项目，
+    // 用户会看到旧项目的场景与产物（曾导致「新项目里凭空出现全屋清扫卡片」）。
+    currentProject = n;
+    lastMtime = -1;
+    sendState(n);
+    switchDshWorkspace(n);
+    touchContext();
+    try { if (__syncActiveProject) __syncActiveProject(); } catch (_) {}
+    try { if (__watchFloorplan) __watchFloorplan(); } catch (_) {}
+    console.log('[shell] 新建项目并切换 →', n);
+    return { ok: true, projects: listProjects(), current: n };
   });
   // 读取本地 GLB（返回 Buffer，渲染进程转 ArrayBuffer 给 GLTFLoader.parse）
   ipcMain.handle('aqara:load-model', (_e, name) => {
@@ -602,6 +938,10 @@ function startStateSync() {
   // 连接器（MCP）：真实写 dsh 的 patch 配置（cordis.patch.yml），dsh 会热加载
   const MCP_MARK_START = '# >>> aqara-mcp (auto-generated; do not edit inside)';
   const MCP_MARK_END = '# <<< aqara-mcp';
+  // 内置工具（auto 管理）：dsh 的「选择题」工具包默认未装配，这里显式挂上，
+  // 让 Agent 能用 ask_user_question 在对话里给用户出选项（配合 web-app 的 ui-user-questions 渲染）。
+  const TOOLS_MARK_START = '# >>> aqara-tools (auto-generated; do not edit inside)';
+  const TOOLS_MARK_END = '# <<< aqara-tools';
   const readConnectors = () => {
     try { const d = JSON.parse(fs.readFileSync(CONNECTORS_FILE, 'utf8')); return Array.isArray(d) ? d : (d.connectors || []); }
     catch (_) { return []; }
@@ -633,18 +973,32 @@ function startStateSync() {
     });
     return [MCP_MARK_START, ...blocks, MCP_MARK_END].join('\n');
   };
+  const buildToolsSection = () => {
+    const L = [];
+    L.push(TOOLS_MARK_START);
+    L.push('- insert:');
+    L.push('    - id: tool-ask-user');
+    L.push("      name: '@deepseek-ai/dsh-tool-ask-user'");
+    L.push(TOOLS_MARK_END);
+    return L.join('\n');
+  };
   const applyMcpPatch = (list) => {
     let txt = '';
     try { txt = fs.readFileSync(MCP_PATCH_FILE, 'utf8'); } catch (_) {}
-    const rest = txt.replace(/# >>> aqara-mcp[\s\S]*?# <<< aqara-mcp\n?/g, '');
+    const stripMarks = (s) => s
+      .replace(/# >>> aqara-mcp[\s\S]*?# <<< aqara-mcp\n?/g, '')
+      .replace(/# >>> aqara-tools[\s\S]*?# <<< aqara-tools\n?/g, '');
+    const rest = stripMarks(txt);
     const meaningful = rest.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).join('\n');
     const baseEmpty = (meaningful === '' || meaningful === '[]');
     const section = buildMcpSection(list);
+    const tools = buildToolsSection();
+    const blocks = [section, tools].filter(Boolean).join('\n');
     let out;
     if (baseEmpty) {
-      out = (section ? ('# dsh profile patch（Aqara 连接器自动管理）\n' + section + '\n') : '[]\n');
+      out = '# dsh profile patch（Aqara 自动管理：连接器 + 内置工具）\n' + blocks + '\n';
     } else {
-      out = rest.replace(/\n+$/, '') + '\n' + (section ? (section + '\n') : '');
+      out = rest.replace(/\n+$/, '') + '\n' + blocks + '\n';
     }
     fs.mkdirSync(path.dirname(MCP_PATCH_FILE), { recursive: true });
     fs.writeFileSync(MCP_PATCH_FILE, out);
@@ -685,11 +1039,9 @@ function startStateSync() {
   });
   ipcMain.handle('aqara:open-connector', (_e, key) => {
     try {
-      if (panelMode !== 'normal') setPanelMode('normal');
-      if (panelView && !panelView.webContents.isDestroyed()) {
-        panelView.webContents.send('aqara:activate-tab', 'partners');
-        setTimeout(() => { try { if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:focus-connector', String(key || '')); } catch (_) {} }, 600);
-      }
+      // 连接器详情在独立页面里展示（不再开右栏标签）
+      openPage('partners');
+      setTimeout(() => { try { if (pageView && !pageView.webContents.isDestroyed()) pageView.webContents.send('aqara:focus-connector', String(key || '')); } catch (_) {} }, 600);
       return { ok: true };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
@@ -895,6 +1247,96 @@ function startStateSync() {
     fs.writeFileSync(path.join(projectDirOf(), 'state.json'), JSON.stringify(st, null, 2));
     try { fs.writeFileSync(path.join(USER_DATA_DIR, '.current-project'), projectDirOf(), 'utf8'); } catch (_) {}
   };
+  // ---------- App 面板（H5 看板）：本地产物直接渲染，不再上传远端 ----------
+  // Web 时代流程：生成 → 打 zip → upload_h5_cos.py 上传 /builder/api/v1/resource/upload → 拿 cdn_url 回网页端打开。
+  // 桌面端不需要这一步：产物本来就落在项目 library 下，右栏直接 iframe 渲染 <dir>/preview/index.html，更快且不依赖外网。
+  const APP_ENTRY = 'preview/index.html';
+  function findAppPanelDirs(root, depth, out) {
+    if (depth < 0) return out;
+    let ents = [];
+    try { ents = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { return out; }
+    for (const e of ents) {
+      if (!e.isDirectory() || e.name.startsWith('.')) continue;
+      const d = path.join(root, e.name);
+      if (fs.existsSync(path.join(d, APP_ENTRY))) {
+        let m = 0;
+        try { m = fs.statSync(path.join(d, APP_ENTRY)).mtimeMs; } catch (_) {}
+        out.push({ dir: d, mtime: m });
+      } else {
+        findAppPanelDirs(d, depth - 1, out);
+      }
+    }
+    return out;
+  }
+  // 扫描当前项目库，发现新的 App 面板产物就登记进 state.appPanel（右栏据此渲染）
+  const scanAppPanels = () => {
+    try {
+      const proj = projectDirOf();
+      const roots = [path.join(proj, 'dashboards'), libraryDir(), path.join(proj, 'h5')];
+      const hits = [];
+      for (const r of roots) { try { findAppPanelDirs(r, 3, hits); } catch (_) {} }
+      if (!hits.length) return;
+      hits.sort((a, b) => b.mtime - a.mtime);
+      const best = hits[0];
+      // 相对「项目根」存，便于 apppanel-url 统一解析
+      const relDir = path.relative(proj, best.dir).split(path.sep).join('/');
+      let st = null;
+      try { st = readProjState(); } catch (_) { return; }
+      if (st.appPanel && st.appPanel.dir === relDir) return;   // 已登记，不重复写
+      let name = path.basename(best.dir);
+      // 展示名优先级：manifest 显式标题 → preview 入口 HTML 的 <title> → 目录名
+      try {
+        const mf = JSON.parse(fs.readFileSync(path.join(best.dir, 'manifest.json'), 'utf8'));
+        name = mf.title || mf.name || mf.appName || mf.app_name || (mf.app && mf.app.title) || name;
+      } catch (_) {}
+      try {
+        const html = fs.readFileSync(path.join(best.dir, APP_ENTRY), 'utf8');
+        const m = /<title>([^<]{1,80})<\/title>/i.exec(html);
+        if (m && m[1].trim() && (!name || name === path.basename(best.dir))) name = m[1].trim();
+      } catch (_) {}
+      st.appPanel = { name: String(name).slice(0, 60), dir: relDir, entry: APP_ENTRY, updatedAt: new Date().toISOString() };
+      writeProjState(st);
+      console.log('[app] 检测到 App 面板产物 →', relDir);
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:apppanel-ready', { name: st.appPanel.name, dir: relDir });
+      }
+    } catch (e) { console.error('[app] 扫描 App 面板失败:', e && e.message); }
+  };
+  // 把 state.appPanel.dir 解析成 file:// 入口（限定在项目 library 内，防越界）
+  ipcMain.handle('aqara:apppanel-url', (_e, rel) => {
+    try {
+      const base = path.resolve(projectDirOf());
+      const t = path.resolve(base, String(rel || ''));
+      if (t !== base && !t.startsWith(base + path.sep)) return { ok: false, reason: '非法路径' };
+      const entry = path.join(t, APP_ENTRY);
+      if (!fs.existsSync(entry)) return { ok: false, reason: 'App 面板入口不存在（preview/index.html）' };
+      return { ok: true, url: 'file://' + entry, path: entry };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  // 在多个 App 产物之间切换（「文件」页点某个看板 → 右栏渲染它）
+  ipcMain.handle('aqara:apppanel-select', (_e, rel) => {
+    try {
+      const base = path.resolve(projectDirOf());
+      const t = path.resolve(base, String(rel || ''));
+      if (t === base || !t.startsWith(base + path.sep)) return { ok: false, reason: '非法路径' };
+      if (!fs.existsSync(path.join(t, APP_ENTRY))) return { ok: false, reason: '该目录没有 preview/index.html' };
+      const st = readProjState();
+      let name = path.basename(t);
+      try {
+        const html = fs.readFileSync(path.join(t, APP_ENTRY), 'utf8');
+        const m = /<title>([^<]{1,80})<\/title>/i.exec(html);
+        if (m && m[1].trim()) name = m[1].trim();
+      } catch (_) {}
+      st.appPanel = { name: String(name).slice(0, 60), dir: String(rel), entry: APP_ENTRY, updatedAt: new Date().toISOString() };
+      writeProjState(st);
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:apppanel-ready', { name: st.appPanel.name, dir: st.appPanel.dir });
+      }
+      return { ok: true, appPanel: st.appPanel };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+  setInterval(() => { try { scanAppPanels(); } catch (_) {} }, 4000);
+
   const normScene = (s, i) => {
     const obj = (typeof s === 'string') ? { name: s, actions: [] } : Object.assign({}, s);
     return { index: i, name: obj.name || ('场景 ' + (i + 1)), status: obj.status || 'draft', actions: Array.isArray(obj.actions) ? obj.actions : [], studioSceneId: obj.studioSceneId || '', count: (Array.isArray(obj.actions) ? obj.actions.length : 0) };
@@ -913,6 +1355,73 @@ function startStateSync() {
       const idx = await buildDeviceIndex();
       const res = resolveActions(idx, sc.actions, nameMapOf(st));
       return { ok: true, name: sc.name, total: sc.actions.length, resolved: res.items, unresolved: res.unresolved, studio: { total: idx.total, usable: idx.usable } };
+    } catch (e) { return { ok: false, reason: e && e.message }; }
+  });
+
+  // 场景校验：把「能不能下发到 Studio」拆成可读的检查项（纯检查，不产生写操作）
+  ipcMain.handle('aqara:scene-validate', async (_e, p) => {
+    try {
+      const st = readProjState(); const arr = st.scenes || [];
+      const i = (p && p.index != null) ? p.index : (arr.length - 1);
+      if (!arr[i]) return { ok: false, reason: '没有可校验的场景' };
+      const sc = normScene(arr[i], i);
+      const checks = [];
+
+      // ① 动作是否为空
+      checks.push({
+        id: 'actions', label: '场景动作',
+        ok: sc.actions.length > 0,
+        detail: sc.actions.length ? (sc.actions.length + ' 条动作') : '没有动作，Studio 会拒绝空场景',
+      });
+
+      if (!studioAdapter) {
+        checks.push({ id: 'studio', label: 'Studio 连接', ok: false, detail: '未连接 Studio，无法校验设备映射' });
+        return { ok: true, name: sc.name, checks, canDeploy: false, status: sc.status, studioSceneId: sc.studioSceneId };
+      }
+
+      // ② 设备映射：场景里的 deviceId 能否对上 Studio 里带型号的真实设备
+      let unresolved = [];
+      let resolved = [];
+      let mapped = 0;
+      try {
+        const idx = await buildDeviceIndex();
+        const res = resolveActions(idx, sc.actions, nameMapOf(st));
+        unresolved = res.unresolved || [];
+        resolved = res.items || [];
+        mapped = resolved.filter((m) => m.to !== m.from).length;
+        checks.push({
+          id: 'mapping', label: '设备映射',
+          ok: unresolved.length === 0,
+          detail: unresolved.length
+            ? (unresolved.length + ' 台设备在 Studio 里找不到带型号的真实设备')
+            : (resolved.length + ' 台设备全部可映射' + (mapped ? '（其中 ' + mapped + ' 台自动换绑）' : '')),
+          unresolved: unresolved.slice(0, 20),
+        });
+      } catch (e) {
+        checks.push({ id: 'mapping', label: '设备映射', ok: false, detail: '读取 Studio 设备失败：' + (e && e.message) });
+      }
+
+      // ③ 设备类型：遥控器/传感器/网关等不能用于灯控场景
+      let unsupported = [];
+      try {
+        unsupported = findNonSceneDevices(st.devices, sc.actions);
+        checks.push({
+          id: 'supported', label: '设备类型',
+          ok: unsupported.length === 0,
+          detail: unsupported.length
+            ? (unsupported.length + ' 个设备不能用于灯控场景（传感器/遥控器/网关类）')
+            : '全部设备类型可用于场景',
+          unsupported: unsupported.slice(0, 20),
+        });
+      } catch (_) {}
+
+      const canDeploy = checks.every((c) => c.ok);
+      return {
+        ok: true, name: sc.name, checks, canDeploy,
+        status: sc.status, studioSceneId: sc.studioSceneId,
+        actions: sc.actions.length,
+        devices: [...new Set(sc.actions.map((a) => a && a.deviceId).filter(Boolean))].length,
+      };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
 
@@ -950,6 +1459,113 @@ function startStateSync() {
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
   ipcMain.handle('aqara:scene-preview-off', () => { try { if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:preview-scene-off'); } catch (_) {} return { ok: true }; });
+  // ---------- Studio 场景动作形态转换 ----------
+  // 实测（Studio /open/api/v1/scenes）：场景动作只接受两种形态，
+  //   ① device.trait.write  { functionCode, traitCode, value, targets:[{deviceId, endpointIds:[n]}] }
+  //   ② device.command.call  { functionCode, commandCode, targets:[...], args:[...] }
+  // 平铺的 {deviceId, endpointId, traitCode, value} 必须按 (functionCode, traitCode, value) 归并成 targets；
+  // 窗帘不是 trait 写入：位置 100/0 映射为 WindowCovering 的 GoToMax/MinPositionPercentage，
+  // 直接写 TargetPositionPercentage 会被场景校验器判 400 "Invalid scene configuration"。
+  const COVER_COMMANDS = { 100: 'GoToMaxPositionPercentage', 0: 'GoToMinPositionPercentage' };
+  function toStudioScenePayload(name, acts) {
+    const groups = new Map();
+    const calls = [];
+    for (const a of (acts || [])) {
+      if (!a || !a.deviceId) continue;
+      const ep = (a.endpointId != null) ? a.endpointId : 2;
+      const target = { deviceId: a.deviceId, endpointIds: [ep] };
+      const cover = ((a.traitCode === 'TargetPositionPercentage' || a.traitCode === 'CurrentPositionPercentage') && COVER_COMMANDS[a.value])
+        ? COVER_COMMANDS[a.value] : null;
+      if (cover) { calls.push({ type: 'device.command.call', functionCode: 'WindowCovering', commandCode: cover, targets: [target], args: [] }); continue; }
+      const k = [a.functionCode || 'Output', a.traitCode || '', String(a.value)].join('|');
+      if (!groups.has(k)) groups.set(k, { type: 'device.trait.write', functionCode: a.functionCode || 'Output', traitCode: a.traitCode || '', value: a.value, targets: [] });
+      groups.get(k).targets.push(target);
+    }
+    const actions = [];
+    let n = 0;
+    for (const g of groups.values()) { g.id = 'action.batch_write-' + String(++n).padStart(4, '0'); actions.push(g); }
+    for (const c of calls) { c.id = 'action.device_call-' + String(++n).padStart(4, '0'); actions.push(c); }
+    return { name, config: { metadata: { scope: [], variables: [], name }, actions } };
+  }
+  // ---------- 下发自愈：Studio 校验器拒绝配置时，自动定位问题动作并修复重试 ----------
+  // 背景：Studio 对场景配置有严格校验（400 Invalid scene configuration），
+  // 而不同设备/形态的可接受写法不统一（例如窗帘不接受直接写 TargetPositionPercentage）。
+  // 这里在首次被拒后，按「动作类型」用单目标临时场景逐类探测，剔除不被接受的类型后自动重试，
+  // 并把「跳过了什么」如实回传给 UI，而不是把 400 直接甩给用户。
+  const PROBE_PREFIX = '__aqara_probe_';
+  const actionSig = (a) => [a.type, a.functionCode || '', a.traitCode || a.commandCode || '', String(a.value)].join('|');
+
+  async function probeAction(action) {
+    const name = PROBE_PREFIX + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    let id = null;
+    try {
+      id = await studioAdapter.createScene({ name, config: { metadata: { scope: [], variables: [], name }, actions: [action] } });
+      return { ok: !!id };
+    } catch (e) {
+      return { ok: false, error: e && e.message };
+    } finally {
+      if (id) { try { await studioAdapter.deleteScenes([id]); } catch (e2) { console.error('[scene] 探测场景清理失败：' + (e2 && e2.message)); } }
+    }
+  }
+
+  // 便利包装：给原始动作，内部转成 Studio 形态
+  async function createSceneResilient(name, acts) {
+    return createPayloadResilient(toStudioScenePayload(name, acts));
+  }
+
+  // 核心：接收「已转换好的 payload」（批量下发路径直接用这个，避免二次转换）
+  async function createPayloadResilient(payload) {
+    const name = (payload && payload.name) || '';
+    // Studio 场景的动作在 payload.config.actions 下（早期误写成 payload.actions 会在自愈时崩溃）
+    const actionsOf = (pl) => (pl && pl.config && Array.isArray(pl.config.actions)) ? pl.config.actions : [];
+    const repairs = [];
+    const dropped = [];
+    try {
+      const id = await studioAdapter.createScene(payload);
+      return { ok: true, sceneId: id, repairs, dropped, payload };
+    } catch (firstErr) {
+      const msg0 = (firstErr && firstErr.message) || '';
+      // 只有「校验类」错误才自愈；网络/鉴权错误直接上抛
+      if (!/HTTP 4\d\d/.test(msg0)) throw firstErr;
+      console.log('[scene] 首次下发被拒（' + msg0 + '）→ 开始自动诊断');
+
+      // 按动作类型归并，每类取一个样本做探测（避免 60 个设备逐个试）
+      const groups = new Map();
+      for (const a of actionsOf(payload)) {
+        const sig = actionSig(a);
+        if (!groups.has(sig)) groups.set(sig, { sample: a, targets: 0 });
+        groups.get(sig).targets += (a.targets || []).length;
+      }
+      const bad = new Set();
+      for (const [sig, g] of groups) {
+        const probe = Object.assign({}, g.sample, { id: 'probe', targets: (g.sample.targets || []).slice(0, 1) });
+        const r = await probeAction(probe);
+        if (!r.ok) { bad.add(sig); console.log('[scene] 动作类型被拒：' + sig + '（' + g.targets + ' 个目标）→ ' + (r.error || '')); }
+      }
+
+      // 全部通过却仍被拒：可能是整体规模/组合问题，原样再试一次
+      if (!bad.size) {
+        const id2 = await studioAdapter.createScene(payload);
+        return { ok: true, sceneId: id2, repairs, dropped, payload };
+      }
+
+      const keep = actionsOf(payload).filter((a) => !bad.has(actionSig(a)));
+      for (const a of actionsOf(payload)) {
+        if (!bad.has(actionSig(a))) continue;
+        dropped.push({ type: a.type, trait: a.traitCode || a.commandCode || '', count: (a.targets || []).length });
+      }
+      if (!keep.length) {
+        const e = new Error('所有动作都被 Studio 校验器拒绝：' + (dropped.map((d) => d.trait || d.type).join('、') || msg0));
+        e.diagnosis = dropped;
+        throw e;
+      }
+      repairs.push(...dropped.map((d) => '已跳过 ' + d.count + ' 个 Studio 不接受的动作（' + (d.trait || d.type) + '）'));
+      const payload2 = { name, config: { metadata: { scope: [], variables: [], name }, actions: keep } };
+      const id2 = await studioAdapter.createScene(payload2);
+      return { ok: true, sceneId: id2, repairs, dropped, payload: payload2 };
+    }
+  }
+
   ipcMain.handle('aqara:scene-deploy', async (_e, p) => {
     try {
       if (!studioAdapter) return { ok: false, reason: '未连接 Studio' };
@@ -973,12 +1589,18 @@ function startStateSync() {
       }
       const toById = new Map(res.items.map((m) => [m.from, m.to]));
       const mappedActions = sc.actions.map((a) => { const to = toById.get(a.deviceId); return (to && to !== a.deviceId) ? Object.assign({}, a, { deviceId: to }) : a; });
-      const payload = { name: sc.name, config: { metadata: { scope: [] }, actions: [{ type: 'device.batch', id: 'action-1', items: mappedActions }] } };
-      const id = await studioAdapter.createScene(payload);
+      const r = await createSceneResilient(sc.name, mappedActions);
+      const id = r.sceneId;
       arr[i] = Object.assign({}, (typeof arr[i] === 'string' ? { name: arr[i] } : arr[i]), { status: 'deployed', studioSceneId: id, deployedAt: new Date().toISOString(), deviceMap: res.items });
       st.scenes = arr; writeProjState(st);
-      auditLog({ method: 'scene.deploy', params: { name: sc.name, id }, ok: !!id });
-      return { ok: true, sceneId: id, name: sc.name, mapped: res.items.filter((m) => m.to !== m.from).length, resolved: res.items };
+      auditLog({ method: 'scene.deploy', params: { name: sc.name, id, repairs: r.repairs }, ok: !!id });
+      return {
+        ok: true, sceneId: id, name: sc.name,
+        mapped: res.items.filter((m) => m.to !== m.from).length,
+        resolved: res.items,
+        repairs: r.repairs || [],      // 自动修正了什么（UI 展示）
+        dropped: r.dropped || [],
+      };
     } catch (e) { auditLog({ method: 'scene.deploy', params: p, ok: false, error: e && e.message }); return { ok: false, reason: e && e.message }; }
   });
   ipcMain.handle('aqara:scene-execute', async (_e, p) => {
@@ -1198,8 +1820,9 @@ function startStateSync() {
     try { names = fs.readdirSync(dir).filter((n) => /floorplan[_-]?vector.*\.json$/i.test(n) && !/_graph\.json$/i.test(n)); } catch (_) { return; }
     for (const n of names) {
       const abs = path.join(dir, n);
+      // 用「内容哈希」而非 mtime：避免每次触碰文件就重复转换、堆积时间戳空间
       let sig = n;
-      try { sig = n + ':' + fs.statSync(abs).mtimeMs; } catch (_) {}
+      try { sig = n + ':' + require('node:crypto').createHash('sha1').update(fs.readFileSync(abs)).digest('hex').slice(0, 12); } catch (_) {}
       if (seenFloorplanVectors.has(sig)) continue;
       seenFloorplanVectors.add(sig);
       try {
@@ -1563,8 +2186,16 @@ function startStateSync() {
       const st = JSON.parse(fs.readFileSync(sp, 'utf8'));
       const ont = st.ontology || {};
       const read = (f) => { try { return f ? JSON.parse(fs.readFileSync(libAbs(f), 'utf8')) : null; } catch (_) { return null; } };
-      const model = read(ont.model && ont.model.file);
-      const graph = read(ont.graph && ont.graph.file);
+      let mf = ont.model && ont.model.file;
+      let gf = ont.graph && ont.graph.file;
+      // 兜底：历史/早期项目的 ontology 可能为空，但 spaces[] 里有真实模型文件
+      if (!mf && !gf) {
+        const spaces = st.spaces || [];
+        const act = spaces.find((x) => x.id === st.activeSpace) || spaces[0];
+        if (act) { mf = act.modelFile || ''; gf = act.graphFile || ''; }
+      }
+      const model = read(mf);
+      const graph = read(gf);
       if (!model && !graph) return { ok: false, reason: '尚未上传图谱/模型' };
       return { ok: true, model, graph };
     } catch (e) { return { ok: false, reason: e && e.message }; }
@@ -1833,8 +2464,8 @@ function startStateSync() {
         if (!name) continue;
         const acts = (sc && Array.isArray(sc.actions)) ? sc.actions : [];
         if (!acts.length) { items.push({ kind: 'scene', skip: true, reason: '缺少 actions', payload: { name } }); continue; }
-        // Studio 实测可用形态：metadata.scope=[] + actions:[{type:'device.batch', items:[trait 写入]}]
-        items.push({ kind: 'scene', payload: { name, config: { metadata: { scope: [] }, actions: [{ type: 'device.batch', id: 'action-1', items: acts }] } } });
+        // Studio 实测可用形态：metadata.scope=[] + device.trait.write/command.call（见 toStudioScenePayload）
+        items.push({ kind: 'scene', payload: toStudioScenePayload(name, acts) });
       }
       for (const au of (st.automations || [])) {
         const name = (au && (au.title || au.name)) || null;
@@ -1855,7 +2486,15 @@ function startStateSync() {
       for (const it of items) {
         if (it.skip) { results.push({ kind: it.kind, name: (it.payload && it.payload.name) || '', ok: false, skipped: true, reason: it.reason || '已跳过' }); continue; }
         try {
-          if (it.kind === 'scene') { const id = await studioAdapter.createScene(it.payload); results.push({ kind: 'scene', name: it.payload && it.payload.name, id, ok: !!id }); }
+          if (it.kind === 'scene') {
+            try {
+              const rr = await createPayloadResilient(it.payload);
+              results.push({ kind: 'scene', name: it.payload && it.payload.name, id: rr.sceneId, ok: !!rr.sceneId, repairs: rr.repairs });
+            } catch (e) {
+              // 批量下发时个别场景失败不应中断其他项
+              results.push({ kind: 'scene', name: it.payload && it.payload.name, ok: false, reason: e && e.message });
+            }
+          }
           else if (it.kind === 'automation') { const id = await studioAdapter.createAutomation(it.payload); results.push({ kind: 'automation', name: it.payload && it.payload.name, id, ok: !!id }); }
           else if (it.kind === 'spacegraph') { const d = await studioAdapter.importSpaceGraph(it.ontology, it.mode); results.push({ kind: 'spacegraph', ok: true, data: d }); }
           else results.push({ kind: it.kind, ok: false, reason: 'unknown kind' });
@@ -2216,11 +2855,25 @@ function startStateSync() {
     try {
       const dir = generatedDir();
       const exts = ['.zip', '.html', '.htm', '.json'];
-      if (!fs.existsSync(dir)) return { ok: true, items: [], dir };
-      const items = fs.readdirSync(dir)
+      // 注意：generated/ 不存在时不能直接返回，否则 App 面板产物（dashboards/）会被漏掉
+      const items = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
         .filter((n) => exts.includes(path.extname(n).toLowerCase()))
         .map((n) => { const st = fs.statSync(path.join(dir, n)); return { name: n, size: st.size, mtime: st.mtimeMs, ext: path.extname(n).slice(1).toLowerCase() }; })
         .sort((a, b) => b.mtime - a.mtime);
+      // App 面板产物是目录（dashboards/<slug>/），单独列出来，方便从「文件」页直达
+      try {
+        const proj = projectDirOf();
+        const hits = [];
+        for (const r of [path.join(proj, 'dashboards'), path.join(proj, 'h5')]) findAppPanelDirs(r, 3, hits);
+        for (const h of hits) {
+          let size = 0;
+          try { size = fs.statSync(path.join(h.dir, APP_ENTRY)).size; } catch (_) {}
+          items.unshift({
+            name: path.relative(proj, h.dir).split(path.sep).join('/'),
+            size, mtime: h.mtime, ext: 'app', isApp: true,
+          });
+        }
+      } catch (_) {}
       return { ok: true, items, dir };
     } catch (e) { return { ok: false, reason: e && e.message }; }
   });
@@ -2481,6 +3134,135 @@ button{margin-top:14px;width:100%;padding:13px;border:none;border-radius:12px;ba
   let lastActiveSpace = '';
   try { lastMtime = fs.statSync(statePathOf()).mtimeMs; } catch (_) {}
   try { lastActiveSpace = JSON.parse(fs.readFileSync(statePathOf(), 'utf8')).activeSpace || ''; } catch (_) {}
+  // 左栏（dsh 工作区）切走后 → 桌面端跟着切项目，消除两边各走各的
+  // ---------- 左栏工作区 → 右栏项目 联动 ----------
+  // 注意：不能用 workspace.updatedAt 判断「当前工作区」——dsh 在「新建会话 / 切换工作区」时
+  // 都不会刷新这个字段。旧实现按 updatedAt 取最晚者，导致右栏长期停在那个陈旧项目上（曾表现为
+  // 在 测试1210-2 里聊天，右栏却显示 青云传材料）。改用两个真实信号：
+  //   ① 左栏点击：preload 把被点中的文本上报，主进程只认「正好等于某个项目名」的点击
+  //   ② 会话落盘：发消息会写 <cwd编码>/session-*/session.jsonl.zstd，据此反推所属项目
+  const sessionsRoot = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'sessions');
+  // 项目绝对路径 → dsh 会话目录名（'/'→'-'，空格→~0020，非 ASCII→~XXXX）
+  const encodeWsDir = (p) => String(p).split('').map((ch) => {
+    const c = ch.charCodeAt(0);
+    if (ch === '/') return '-';
+    if (ch === ' ') return '~0020';
+    if (c > 127) return '~' + c.toString(16).toUpperCase().padStart(4, '0');
+    return ch;
+  }).join('');
+  const projectBySessionDir = (dirName) => {
+    const target = String(dirName || '').replace(/^-+/, '').replace(/-+$/, '');
+    if (!target) return '';
+    for (const n of listProjects()) {
+      const e = encodeWsDir(path.resolve(projectDirOf(n))).replace(/^-+/, '').replace(/-+$/, '');
+      if (e && target === e) return n;   // 必须完全相等：测试1210 / 测试1210-2 不能互相误配
+    }
+    return '';
+  };
+
+  const followProject = (n, why) => {
+    if (!n || n === currentProject) return;
+    if (!fs.existsSync(statePathOf(n))) return;
+    currentProject = n;
+    lastMtime = -1;
+    sendState(n);
+    focusPanelForProject();
+    touchContext();
+    try { if (__syncActiveProject) __syncActiveProject(); } catch (_) {}
+    try { if (__watchFloorplan) __watchFloorplan(); } catch (_) {}
+    console.log('[shell] 当前项目跟随左栏（' + why + '）→', n);
+  };
+
+  // ① 左栏点击
+  ipcMain.on('aqara:ws-click', (_e, text) => {
+    try {
+      const t = String(text || '').trim();
+      if (!t) return;
+      const hit = listProjects().find((n) => n === t);
+      if (hit) followProject(hit, '点击');
+    } catch (_) {}
+  });
+
+  // ② 会话落盘兜底（用户不点、直接在新会话里说话时也能跟上）
+  let sessInited = false;
+  let lastSessSig = '';
+  const scanActiveSession = () => {
+    try {
+      if (!fs.existsSync(sessionsRoot)) return;
+      let best = { m: 0, dir: '' };
+      for (const name of fs.readdirSync(sessionsRoot)) {
+        const wsDir = path.join(sessionsRoot, name);
+        let entries = [];
+        try { entries = fs.readdirSync(wsDir); } catch (_) { continue; }
+        for (const sdir of entries) {
+          if (!sdir.startsWith('session-')) continue;
+          const sub = path.join(wsDir, sdir);
+          let files = [];
+          try { files = fs.readdirSync(sub); } catch (_) { continue; }
+          for (const f of files) {
+            try {
+              const m = fs.statSync(path.join(sub, f)).mtimeMs;
+              if (m > best.m) best = { m, dir: name };
+            } catch (_) {}
+          }
+        }
+      }
+      if (!best.dir) return;
+      const sig = best.dir + ':' + Math.round(best.m);
+      if (!sessInited) {
+        sessInited = true;
+        lastSessSig = sig;
+        // 首次只建基线；但若最新写入就在 5 分钟内，说明用户此刻正在那个项目里 → 跟随
+        if (Date.now() - best.m < 5 * 60 * 1000) {
+          const n0 = projectBySessionDir(best.dir);
+          if (n0) followProject(n0, '启动即跟随');
+        }
+        return;
+      }
+      if (sig === lastSessSig) return;
+      lastSessSig = sig;
+      const n = projectBySessionDir(best.dir);
+      if (n) followProject(n, '会话写入');
+    } catch (_) {}
+  };
+  setInterval(scanActiveSession, 2500);
+
+  // ③ 左栏「+」新建工作区 → 落在项目区外 → 运行期自动接管为项目，并让右栏跟上
+  // （启动时的 syncDshWorkspaces 只跑一次，运行中新建的不会被处理，
+  //   表现为「左栏有项目、右栏没有」，这是用户实际遇到的问题）
+  const wsFilePath = path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'storages', 'workspace.json');
+  let wsWatchInited = false;
+  let wsWatchSig = '';
+  const watchNewWorkspaces = () => {
+    try {
+      if (!fs.existsSync(wsFilePath)) return;
+      const st = fs.statSync(wsFilePath);
+      const sig = st.size + ':' + Math.round(st.mtimeMs);
+      if (!wsWatchInited) { wsWatchInited = true; wsWatchSig = sig; return; }   // 首轮只取基线
+      if (sig === wsWatchSig) return;
+      wsWatchSig = sig;
+      const d = JSON.parse(fs.readFileSync(wsFilePath, 'utf8'));
+      const ws = (d.tables && d.tables.workspaces) || {};
+      const base = path.resolve(PROJECTS_ROOT);
+      const adopted = [];
+      for (const w of Object.values(ws)) {
+        if (!w || !w.path) continue;
+        if (path.dirname(path.resolve(w.path)) === base) continue;   // 已在项目区
+        const name = adoptWorkspaceEntry(w);
+        if (name) adopted.push(name);
+      }
+      if (!adopted.length) return;
+      try { fs.writeFileSync(wsFilePath, JSON.stringify(d, null, 2)); } catch (_) {}
+      console.log('[shell] 左栏新建的工作区已接管为项目 →', adopted.join('、'));
+      // 右栏项目列表要重新拉取，否则菜单里看不到新项目
+      if (panelView && !panelView.webContents.isDestroyed()) {
+        panelView.webContents.send('aqara:projects-changed', { projects: listProjects(), current: currentProject });
+      }
+      followProject(adopted[adopted.length - 1], '左栏新建工作区');
+    } catch (e) { console.error('[shell] 监听新建工作区失败:', e && e.message); }
+  };
+  setInterval(watchNewWorkspaces, 3000);
+
   setInterval(() => {
     let mtime = 0;
     try { mtime = fs.statSync(statePathOf()).mtimeMs; } catch (_) { return; }
@@ -2539,6 +3321,9 @@ function startThemeSync() {
       if (splitterView && !splitterView.webContents.isDestroyed()) {
         splitterView.webContents.send('aqara:theme', t);
       }
+      if (pageView && !pageView.webContents.isDestroyed()) {
+        pageView.webContents.send('aqara:theme', t);
+      }
     }
   }, 1500);
 }
@@ -2549,6 +3334,8 @@ let win = null;
 let dshView = null;
 let panelView = null;
 let splitterView = null;
+let pageView = null;          // 独立页面视图（覆盖整窗）
+let pageOpen = false;         // 是否有独立页面正在显示
 let panelW = 0; // 右栏实际宽度（可拖拽调整，0 表示用默认比例）
 let panelMode = 'normal'; // 预览区模式：normal(并排) / max(放大填充) / hidden(收起为窄条) / module(模块页占满主区)
 let moduleSidebarW = 56; // 模块页模式下，dsh 侧栏宽度（运行时测量）
@@ -2612,7 +3399,7 @@ function writeRuntimePersona() {
   try {
     let tpl = fs.readFileSync(PERSONA_YML, 'utf8');
     const proj = projectDirOf();
-    const first = '你是「Aqara 空间智能 Agent」，一名专注空间智能与智能家居的 AI 助手。';
+    const first = '你是「Aqara 空间智能助手」，一名专注空间智能与智能家居的 AI 助手。';
     // persona 是 YAML 折叠标量（>-），所有续行必须保持 6 空格缩进；
     // 只在该行后插入新行，原文自带的 "\n      " 会接在注入内容之后，缩进不破坏。
     const inject = [
@@ -2620,9 +3407,17 @@ function writeRuntimePersona() {
       '- 读上下文：' + path.join(proj, '.aqara-context.md'),
       '- 读写数据：' + path.join(proj, 'state.json'),
       '- 可售型号白名单：' + path.join(proj, 'allowlist.json'),
+      '技能脚本目录：' + SKILLS_DIR + '（SKILL.md 里的 $AQARA_SKILLS_DIR 就是此目录）',
       '- 资料库：' + path.join(proj, 'library'),
     ].map((l) => '      ' + l).join('\n');
-    tpl = tpl.replace(first, first + '\n' + inject);
+    if (tpl.includes(first)) {
+      tpl = tpl.replace(first, first + '\n' + inject);
+    } else {
+      // 锦点文案改了也不至于丢掉项目路径：降到「persona: >-」之后插一行
+      const anchor = '    persona: >-\n';
+      if (tpl.includes(anchor)) tpl = tpl.replace(anchor, anchor + inject + '\n');
+      else console.error('[shell] persona 锤点未命中，项目路径未注入');
+    }
     const outDir = path.join(USER_DATA_DIR, 'branding');
     fs.mkdirSync(outDir, { recursive: true });
     const out = path.join(outDir, '.aqara-persona.runtime.yml');
@@ -2684,7 +3479,7 @@ function startDsh() {
 
     dshProc = spawn(REAL_NODE, args, {
       cwd: DSH_REPO,
-      env: { ...process.env, DSH_HOME: DSH_HOME_DIR, ...(NODE_AS_ELECTRON ? { ELECTRON_RUN_AS_NODE: '1' } : {}), npm_config_registry: npmRegistry, AQARA_PROJECT_DIR: projectDirOf(), DSH_PERMISSION_MODE: 'danger-full-access' },
+      env: { ...process.env, DSH_HOME: DSH_HOME_DIR, AQARA_SKILLS_DIR: SKILLS_DIR, ...(NODE_AS_ELECTRON ? { ELECTRON_RUN_AS_NODE: '1' } : {}), npm_config_registry: npmRegistry, AQARA_PROJECT_DIR: projectDirOf(), DSH_PERMISSION_MODE: 'danger-full-access' },
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     });
@@ -2739,6 +3534,14 @@ function layout() {
   if (!win || win.isDestroyed() || !dshView || !panelView || !splitterView) return;
   const [w, h] = win.getContentSize();
   const setVis = (v, b) => { try { v.setVisible(b); } catch (_) {} };
+
+  // 独立页面（搭子·技能·连接器）：整窗覆盖，隐藏左右两栏与分隔条
+  if (pageOpen && pageView) {
+    setVis(dshView, false); setVis(splitterView, false); setVis(panelView, false); setVis(pageView, true);
+    pageView.setBounds({ x: 0, y: 0, width: w, height: h });
+    return;
+  }
+  if (pageView) setVis(pageView, false);
 
   // 放大填充：预览区独占整窗，左栏与分隔条隐藏
   if (panelMode === 'max') {
@@ -2808,6 +3611,35 @@ function setPanelMode(m) {
   console.log('[shell] 预览区模式 →', panelMode);
 }
 
+// 打开独立页面：整窗覆盖（对话区、右栏都藏起来），所见即一个完整的功能页
+function openPage(name) {
+  if (!pageView || pageView.webContents.isDestroyed()) return { ok: false, reason: 'no-page-view' };
+  pageOpen = true;
+  layout();
+  try { pageView.webContents.focus(); } catch (_) {}
+  try { pageView.webContents.send('aqara:page-open', String(name || 'partners')); } catch (_) {}
+  console.log('[shell] 打开独立页面 →', name || 'partners');
+  return { ok: true };
+}
+function closePage() {
+  if (!pageOpen) return { ok: true };
+  pageOpen = false;
+  layout();
+  try { if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:panel-mode', panelMode); } catch (_) {}
+  console.log('[shell] 关闭独立页面');
+  return { ok: true };
+}
+
+// 切项目后：右栏预览跟着切到该项目的 3D 空间（若在独立页面先退回）
+function focusPanelForProject() {
+  if (pageOpen) closePage();
+  // 点某个项目 = 要看这个项目的预览：从「模块页 / 收起」都退回并排预览
+  if (panelMode === 'hidden' || panelMode === 'module') setPanelMode('normal');
+  if (panelView && !panelView.webContents.isDestroyed()) {
+    panelView.webContents.send('aqara:activate-tab', 'twin');
+  }
+}
+
 // ---------- 拖拽分隔条：主进程按光标位置实时重排 ----------
 let splitTimer = null;
 function startSplit() {
@@ -2842,10 +3674,19 @@ async function createWindow(url) {
   dshView = new WebContentsView({ webPreferences: { ...wp, preload: DSH_PRELOAD } });
   splitterView = new WebContentsView({ webPreferences: { ...wp, preload: SPLITTER_PRELOAD } });
   panelView = new WebContentsView({ webPreferences: { ...wp, preload: PANEL_PRELOAD } });
+  pageView = new WebContentsView({ webPreferences: { ...wp, preload: PARTNERS_PRELOAD } });
   win.contentView.addChildView(dshView);
   win.contentView.addChildView(splitterView);
   win.contentView.addChildView(panelView);
+  win.contentView.addChildView(pageView);
+  try { pageView.setVisible(false); } catch (_) {}
   layout();
+
+  // 独立页面：搭子·技能·连接器（默认隐藏，点左栏入口才覆盖整窗）
+  pageView.webContents.loadFile(PARTNERS_HTML);
+  pageView.webContents.on('did-finish-load', () => {
+    if (!pageView.webContents.isDestroyed()) pageView.webContents.send('aqara:theme', currentTheme);
+  });
 
   splitterView.webContents.loadFile(SPLITTER_HTML);
   splitterView.webContents.on('did-finish-load', () => {
@@ -2885,6 +3726,11 @@ async function createWindow(url) {
   });
   // 兜底：最多 12s 也关启动画面显示主窗口，避免永久卡在「正在打开工作台」
   setTimeout(() => showMainWindow('超时兜底'), 12000);
+
+  // 启动后把左栏工作区对齐到当前项目（两套数据同步的最后一步，避免左栏落在已移出的旧工作区）
+  const alignSidebar = (delay) => setTimeout(() => { try { switchDshWorkspace(currentProject); } catch (_) {} }, delay);
+  dshView.webContents.on('dom-ready', () => alignSidebar(1800));
+  dshView.webContents.on('did-finish-load', () => alignSidebar(2500));   // 页面重渲染后再补一次
 
   if (!process.env.AQARA_NO_BRAND)   injectBranding(dshView.webContents);
 
@@ -2981,6 +3827,46 @@ function summarizeMemoryForPrompt(mem) {
   return items.map((x) => '- [' + (x.type || 'fact') + '] ' + (x.text || '')).join('\n');
 }
 
+// 后台提炼并落盘：不经过对话 UI，出错只记日志
+async function distillInBackground(messages, existingSummary, manual) {
+  try {
+    const r = await memoryDistill.distill({ messages, existingSummary, timeoutMs: manual ? 90000 : 60000 });
+    if (!r.ok) {
+      console.log('[memory] 后台提炼失败：' + (r.reason || '未知'));
+      return { ok: false, reason: r.reason || '提炼失败', added: 0 };
+    }
+    const mem = (__readMemory ? __readMemory() : null) || { items: [], flags: {} };
+    mem.items = Array.isArray(mem.items) ? mem.items : [];
+    // 去重：完全相同的 text 不再写入
+    const seen = new Set(mem.items.map((x) => String(x.text || '').trim()));
+    const added = [];
+    for (const it of (r.items || [])) {
+      const text = String(it.text || '').trim();
+      if (!text || seen.has(text)) continue;
+      seen.add(text);
+      const entry = {
+        id: 'mm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        type: it.type, text: text.slice(0, 500), source: 'agent',
+        createdAt: new Date().toISOString(), hits: 1,
+      };
+      mem.items.push(entry);
+      added.push(entry);
+    }
+    if (added.length) {
+      const flags = mem.flags || {};
+      if (flags.consolidate && __consolidateMemory) { try { __consolidateMemory(mem); } catch (_) {} }
+      if (__writeMemory) { __writeMemory(mem); try { touchContext(); } catch (_) {} }
+      try { if (panelView && !panelView.webContents.isDestroyed()) panelView.webContents.send('aqara:memory-updated'); } catch (_) {}
+    }
+    console.log('[memory] 后台提炼完成 → 新增 ' + added.length + ' 条（模型 ' + (r.model || '?') + '）');
+    if (manual) pendingMemMsgs = [];
+    return { ok: true, added: added.length, items: added.map((x) => ({ type: x.type, text: x.text })) };
+  } catch (e) {
+    console.error('[memory] 后台提炼异常: ' + (e && e.message));
+    return { ok: false, reason: e && e.message, added: 0 };
+  }
+}
+
 // 自动记忆：内容门槛 + 批量合并 + 冷却
 function scheduleAutoMemory() {
   try {
@@ -2998,14 +3884,14 @@ function scheduleAutoMemory() {
         lastAutoMemAt = Date.now();
         const batch = pendingMemMsgs.slice(-5);
         console.log('[memory] 自动记忆：批量提炼 ' + batch.length + ' 条用户消息');
-        lastTurnWasAuto = true;
+        // 不再置 lastTurnWasAuto：提炼已改后台，避免下一轮从对话 DOM 里抓 JSON 误写入记忆
         let summary = '';
         try {
           const mem = (__readMemory ? __readMemory() : null) || {};
           summary = mem.summary || summarizeMemoryForPrompt(mem);
         } catch (_) {}
-        const body = batch.map((m, i) => '[' + (i + 1) + '] 用户：' + m.text).join('\n');
-        sendTextToAgent(autoMemPrompt(false, summary) + '\n\n' + body, true);
+        // 后台独立提炼：不进对话、不占会话上下文（早期用模拟发消息会污染对话并暴露提示词）
+        distillInBackground(batch, summary);
       } catch (_) {}
     }, 60000);
   } catch (_) {}
@@ -3049,18 +3935,25 @@ async function collectAutoMemory() {
 
 // 轮询等待助手输出 JSON 结果
 let memReplyTimer = null;
-ipcMain.handle('aqara:memory-distill', (_e, manual) => {
+// 手动「提炼记忆」：同样走后台，不产生对话消息
+ipcMain.handle('aqara:memory-distill', async (_e, manual) => {
   try {
     let summary = '';
     try {
       const mem = (__readMemory ? __readMemory() : null) || {};
       summary = summarizeMemoryForPrompt(mem);
     } catch (_) {}
-    sendTextToAgent(autoMemPrompt(!!manual, summary), true);
-    return { ok: true };
+    const batch = pendingMemMsgs.slice(-8);
+    if (!batch.length) {
+      // 没有新用户消息时，用当前会话标题兜底提示用户
+      return { ok: false, reason: '本会话还没有可提炼的用户消息' };
+    }
+    const r = await distillInBackground(batch, summary, true);
+    return r;
   } catch (e) { return { ok: false, reason: e && e.message }; }
 });
 
+// 已废弃：记忆提炼改后台后不再等对话回复。保留仅为兼容旧调用，不要再用。
 function waitForMemReply(maxTry) {
   const limit = maxTry || 12;
   let tried = 0;
@@ -3089,16 +3982,27 @@ function sendTextToAgent(text, waitReply) {
   const code = `(() => {
     try {
       const TEXT = ${JSON.stringify(t)};
+      // 内部系统提示（记忆提炼等）不展示给用户：点发送后立即清空输入框 + 由注入脚本隐藏气泡
+      const INTERNAL = ${JSON.stringify(/^（(自动记忆|记忆提炼)）/.test(t))};
       const ta = document.querySelector('textarea');
       if (!ta) return 'no-textarea';
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
       setter.call(ta, TEXT);
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       ta.focus();
-      setTimeout(() => {
+      const fire = (retry) => {
         const b = [...document.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || '').includes('发送'));
-        if (b && !b.disabled) b.click();
-      }, 80);
+        if (b && !b.disabled) {
+          b.click();
+          // 内部提示：点完立刻清空输入框，避免用户看到这段系统文案
+          if (INTERNAL) {
+            try { setter.call(ta, ''); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.blur(); } catch (_) {}
+          }
+          return;
+        }
+        if (retry > 0) setTimeout(() => fire(retry - 1), 16);
+      };
+      setTimeout(() => fire(6), 16);
       return 'ok';
     } catch (e) { return 'err:' + e.message; }
   })()`;
@@ -3284,17 +4188,31 @@ app.whenReady().then(async () => {
   startStateSync();
   migrateLegacyLibrary();
   installBundledSkills();
+  syncDshWorkspaces();
+  reconcileWorkspaceSessions();
   wireAgentBridge();
   ipcMain.on('aqara:split-start', startSplit);
   ipcMain.on('aqara:split-end', endSplit);
   ipcMain.on('aqara:set-panel-mode', (_e, m) => setPanelMode(m));
   // 左栏注入的入口 → 进入「模块页」模式并打开对应标签
   ipcMain.on('aqara:open-panel-tab', (_e, tab) => {
+    const t = String(tab || '');
+    // 搭子·技能·连接器：走独立页面（不再当作右栏标签）
+    if (t === 'partners') { openPage('partners'); return; }
+    if (pageOpen) closePage();
     setPanelMode('module');
     if (panelView && !panelView.webContents.isDestroyed()) {
-      panelView.webContents.send('aqara:activate-tab', String(tab || ''));
+      panelView.webContents.send('aqara:activate-tab', t);
     }
   });
+  // 独立页面：打开 / 关闭（页面内「返回」按钮用）
+  ipcMain.handle('aqara:open-page', (_e, name) => openPage(name));
+  ipcMain.handle('aqara:close-page', () => closePage());
+  // 独立页面需要知道当前项目名与技能目录
+  ipcMain.handle('aqara:page-context', () => ({
+    project: currentProject,
+    skillsDir: SKILLS_DIR,
+  }));
   // 模型密钥门控：打包版优先用内置 key 开箱即用；没有内置 key 且本机也没配过 → 弹首次配置向导
   let bundledProvisioned = false;
   if (PACKAGED) bundledProvisioned = provisionBundledKey();
