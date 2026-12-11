@@ -3,6 +3,8 @@
 > 适用：`desktop-shell`（Electron 壳 + 内嵌 DeepSeek Harness）打包成 `.dmg` 分发、以及"启动卡在「正在打开工作台」"类问题的排查。
 > 版本基线：commit `efe913b`（feat: 可复现 dmg 打包 + 首次配置向导接线，修复启动卡在 splash；开发/打包 key 隔离）
 
+> 相关文档：[`studio-scene-payload.md`](./studio-scene-payload.md) —— Studio 场景下发的合法载荷形态与自愈机制
+
 ---
 
 ## 0. 一句话总览
