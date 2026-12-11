@@ -31,3 +31,12 @@ desktop-shell/projects/*/空间方案-*.md
 # Python 缓存产物
 __pycache__/
 *.pyc
+
+# 用户项目数据（运行时创建；已跟踪的示例项目不受影响）
+desktop-shell/projects/*/
+
+# H5/看板运行时产物
+desktop-shell/panels/
+
+# 本地启动器（含本机绝对路径）
+启动开发版.command
