@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """按品类/名称/型号从设备库抽少量推荐卡片。房间角色/数量仍看 default-picks，型号只来自本脚本。
 
-中台 execute：cwd=/app/.agenthub，/skills/ 在 shell 里不存在。不要相对路径、不要 heredoc:
-  python3 "$(find /app/.agenthub/skills -maxdepth 6 -path '*/published/builder-device-recommend/scripts/lookup_catalog.py' 2>/dev/null | head -1)" --roles light motion switch contact leak gas --country CN --lang en --limit 3
+桌面端 execute：技能目录由 $AQARA_SKILLS_DIR 给出（开发 ~/.dsh/skills）。不要相对路径、不要 heredoc:
+  python3 "${AQARA_SKILLS_DIR:-$HOME/.dsh/skills}/builder-device-recommend/scripts/lookup_catalog.py"" --roles light motion switch contact leak gas --country CN --lang en --limit 3
 
 也兼容 stdin JSON:
   python3 scripts/lookup_catalog.py - <<'EOF'

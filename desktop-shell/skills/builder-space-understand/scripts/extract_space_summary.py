@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """从 spatial_graph / spatial_model 抽出房间、邻接、开口、按房设备。不对用户展示。
 
-中台 execute（cwd=/app/.agenthub，禁止 /skills/）:
-  python3 "$(find /app/.agenthub/skills -maxdepth 6 -path '*/published/builder-space-understand/scripts/extract_space_summary.py' 2>/dev/null | head -1)" - <<'EOF'
+桌面端 execute（cwd=$AQARA_SKILLS_DIR，禁止 /skills/）:
+  python3 "${AQARA_SKILLS_DIR:-$HOME/.dsh/skills}/builder-space-understand/scripts/extract_space_summary.py" - <<'EOF'
   {"spatial_graph":{...}}
   EOF
 也可: extract_space_summary.py graph.json

@@ -13,6 +13,13 @@ metadata:
 
 # Builder Standard Scene（销售简化版）
 
+## 桌面端适配（重要）
+
+本技能是 **Web 版交付链**（`json.standard_scene` + `artifact_tool`）。
+
+**桌面端请改用 `aqara-standard-scene`**：它用 `build_scene.py` 直接写 `state.json` 的 `scenes[]`，右栏实时监听自动出场景卡，不需要 artifact。
+只有当用户明确要往 Web / Studio 侧交付时，才用本技能。
+
 ## 何时用
 
 用户要**标准场景**（含「按标准场景输出」「按标准场景选空间…」；兼容旧「选类」；或点名某一场景）。  
@@ -37,7 +44,7 @@ metadata:
 
 ## 两级引导（空间必须来自本方案图谱）
 
-有图谱后，**禁止**一次甩出全部场景。同一回合只发 **1 次** `json.question`（每页最多 4 枚芯片）。
+有图谱后，**禁止**一次甩出全部场景。同一回合只发 **1 次** `ask_user_question`（每页最多 4 枚芯片）。
 
 ### A. 未点名（只说标准场景）
 
@@ -75,7 +82,7 @@ Ontology 结果不得改变设备选择、动作、状态、文案或 artifact�
 ## 匹配交付
 
 ```bash
-python3 "$(find /app/.agenthub/skills -maxdepth 6 -path '*/published/builder-standard-scene/scripts/match_and_build_scene.py' 2>/dev/null | head -1)" - <<'EOF'
+python3 "${AQARA_SKILLS_DIR:-$HOME/.dsh/skills}/builder-standard-scene/scripts/match_and_build_scene.py" - <<'EOF'
 {"op":"build","scene":"<完整send>","target_node_id":"<上一张返回的精确 Room/Zone id>","spatial_graph":{...},"lang":"en"}
 EOF
 ```

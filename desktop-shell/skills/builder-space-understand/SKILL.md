@@ -12,13 +12,19 @@ metadata:
 
 # Builder Space Understand
 
+## Intake（意图澄清）— 本域不提问，只补数据
+
+- 本 Skill 是**纯事实抽取**：不向用户提问、不给选项、不推荐设备。用户已有户型/空间数据就直接抽，抽完用一句话交代结果。
+- 只在**完全没有空间数据**（无 spatial_model / graph，项目还没出户型）时，用一句话说明「还没有户型数据」，并把用户**转交 space-intake 去要户型图**；**禁止**自己编房间名/面积来凑。
+- 房间重名（`duplicate_room_name`）时不要自己猜：一句话告知有 N 间同名，用 `ask_user_question` 让用户点名是哪一间，再往下走。
+
 ## 速度红线
 
 1. 会话已有房间列表且本轮只要房间名 → **不必再抽**
 2. 需要邻接 / 开口 / 入户门 / **按房设备清单** 时 **execute 1 次** `extract_space_summary.py`。`/skills/` 只给 `read_file`；execute 用：
 
 ```bash
-python3 "$(find /app/.agenthub/skills -maxdepth 6 -path '*/published/builder-space-understand/scripts/extract_space_summary.py' 2>/dev/null | head -1)" - <<'EOF'
+python3 "${AQARA_SKILLS_DIR:-$HOME/.dsh/skills}/builder-space-understand/scripts/extract_space_summary.py" - <<'EOF'
 {"spatial_graph":{...}}
 EOF
 ```
