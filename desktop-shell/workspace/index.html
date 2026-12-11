@@ -392,11 +392,11 @@
   // ---------- 标签定义 ----------
   const DEFS = {
     twin:     { title: '数字孪生' },
-    partners: { title: '搭子·技能·连接器' },
     library:  { title: '资料库' },
     devices:  { title: '设备' },
     scenes:  { title: '场景' },
     files:   { title: '文件' },
+    app:     { title: 'App 面板' },
     board:   { title: '看板' },
     browser: { title: '浏览器' },
     designer: { title: '设计器' },
@@ -457,18 +457,30 @@
     const r = (window.aqara && window.aqara.listArtifacts) ? await window.aqara.listArtifacts() : null;
     const items = (r && r.items) || [];
     if (!items.length) { box.innerHTML = '<div class="dhint">还没有产物包。让 Agent 跑一次 H5 / 3D 生成，导出到 library/generated 即可出现在这里。</div>'; return; }
+    const isApp = (f) => !!f.isApp;
     box.innerHTML = items.map((f) => `
-      <div class="artifact-card" data-f="${f.name}">
-        <div class="ac-top"><span class="ac-ic">${f.ext === 'zip' ? '📦' : f.ext === 'json' ? '🧩' : '🌐'}</span>
-          <div class="ac-meta"><div class="ac-name" title="${f.name}">${f.name}</div><div class="ac-sub">${f.ext.toUpperCase()} · ${fmtSize(f.size)}</div></div></div>
-        <div class="ac-acts"><button data-act="open">打开</button><button data-act="save" class="p">下载</button></div>
+      <div class="artifact-card" data-f="${f.name}" data-app="${isApp(f) ? 1 : 0}">
+        <div class="ac-top"><span class="ac-ic">${isApp(f) ? '📱' : (f.ext === 'zip' ? '📦' : f.ext === 'json' ? '🧩' : '🌐')}</span>
+          <div class="ac-meta"><div class="ac-name" title="${f.name}">${f.name}</div><div class="ac-sub">${isApp(f) ? 'APP · 右栏直接渲染' : f.ext.toUpperCase() + ' · ' + fmtSize(f.size)}</div></div></div>
+        <div class="ac-acts"><button data-act="open">${isApp(f) ? '预览' : '打开'}</button>${isApp(f) ? '' : '<button data-act="save" class="p">下载</button>'}</div>
       </div>`).join('');
     box.querySelectorAll('.artifact-card').forEach((card) => {
       const name = card.getAttribute('data-f');
-      card.querySelector('[data-act="open"]').addEventListener('click', () => {
+      const app = card.getAttribute('data-app') === '1';
+      card.querySelector('[data-act="open"]').addEventListener('click', async () => {
+        if (app) {
+          // App 产物：切到右栏「App 面板」直接渲染这个看板
+          const r = (window.aqara && window.aqara.appPanelSelect) ? await window.aqara.appPanelSelect(name) : null;
+          if (!r || !r.ok) { showToast((r && r.reason) || '预览失败'); return; }
+          const t = tabs.find((x) => x.type === 'app');
+          if (t) { activateTab(t.id); try { buildPanel(panelEls[t.id], 'app'); } catch (_) {} }
+          else addTab('app', true);
+          return;
+        }
         if (window.aqara && window.aqara.openLibraryItem) window.aqara.openLibraryItem('generated/' + name);
       });
-      card.querySelector('[data-act="save"]').addEventListener('click', async () => {
+      const sv = card.querySelector('[data-act="save"]');
+      if (sv) sv.addEventListener('click', async () => {
         const r2 = (window.aqara && window.aqara.saveArtifact) ? await window.aqara.saveArtifact(name) : null;
         if (r2 && r2.ok) showToast('✓ 已另存为 ' + r2.path);
         else if (r2 && !r2.canceled) showToast((r2 && r2.reason) || '保存失败');
@@ -772,6 +784,29 @@
           if (r && r.ok) { currentProj = p; showToast('已切换项目：' + p); }
         }
       });
+      // 删除入口：右侧「×」。删当前项目时后端会自动切到剩余第一个项目。
+      const del = document.createElement('span');
+      del.textContent = '×';
+      del.title = '删除项目';
+      del.style.cssText = 'flex:none;width:18px;height:18px;line-height:16px;text-align:center;border-radius:4px;color:var(--dim);font-size:14px;cursor:pointer;';
+      del.addEventListener('mouseenter', () => { del.style.background = '#f2f2f4'; del.style.color = '#141414'; });
+      del.addEventListener('mouseleave', () => { del.style.background = 'transparent'; del.style.color = 'var(--dim)'; });
+      del.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!window.aqara || !window.aqara.deleteProject) return;
+        if (!window.confirm('删除项目「' + p + '」？\n\n会连同该项目的户型、设备、场景、资料库一起删除，不可撤回。')) return;
+        const r = await window.aqara.deleteProject(p);
+        if (!r || !r.ok) {
+          const msg = { 'last-one': '至少保留一个项目', 'not-found': '项目不存在', 'unsafe-path': '路径校验未通过', 'empty': '项目名为空' };
+          showToast('删除失败：' + (msg[r && r.reason] || (r && r.reason) || '未知'));
+          return;
+        }
+        projects = r.projects || [];
+        currentProj = r.current || currentProj;
+        showToast('已删除项目：' + p);
+        $projmenu.classList.remove('open');
+      });
+      mi.appendChild(del);
       $projmenu.appendChild(mi);
     });
     const sep = document.createElement('div');
@@ -794,6 +829,50 @@
       }
     });
     $projmenu.appendChild(nw);
+    // 导入外部目录为项目（复制而非移动，原目录保留）
+    const impDir = document.createElement('div');
+    impDir.className = 'mi';
+    impDir.innerHTML = '<span>⇩ 导入外部目录…</span><span class="k">选文件夹</span>';
+    impDir.addEventListener('click', async () => {
+      $projmenu.classList.remove('open');
+      if (!window.aqara || !window.aqara.pickImportDir) return;
+      const picked = await window.aqara.pickImportDir();
+      if (!picked || !picked.ok) return;
+      showToast('正在导入，请稍候…');
+      const r = await window.aqara.importProject({ srcPath: picked.path });
+      if (r && r.ok) {
+        await loadProjects();
+        showToast('已导入项目：' + r.name + (r.sessions ? '（保留 ' + r.sessions + ' 个历史会话）' : ''));
+      } else {
+        const msg = { 'not-found': '目录不存在', 'already-inside': '该目录已在项目区', 'unsafe-path': '路径校验未通过' };
+        showToast('导入失败：' + (msg[r && r.reason] || (r && r.reason) || '未知'));
+      }
+    });
+    $projmenu.appendChild(impDir);
+
+    // 已发现的历史工作区（dsh 有、但不在项目区的目录）
+    if (window.aqara && window.aqara.listImportable) {
+      window.aqara.listImportable().then((lr) => {
+        const items = (lr && lr.items) || [];
+        if (!items.length) return;
+        const his = document.createElement('div');
+        his.className = 'mi';
+        his.innerHTML = '<span>⇩ 导入历史工作区</span><span class="k">' + items.length + ' 个</span>';
+        his.addEventListener('click', async () => {
+          $projmenu.classList.remove('open');
+          let done = 0;
+          for (const it of items) {
+            const label = it.title + '（' + (it.sessions || 0) + ' 个会话）';
+            if (!window.confirm('导入「' + label + '」为项目？\n\n目录内容会复制到项目区，原目录保留不动。')) continue;
+            const r = await window.aqara.importProject({ srcPath: it.path, name: it.title });
+            if (r && r.ok) { done++; showToast('已导入：' + r.name + (r.sessions ? '（保留 ' + r.sessions + ' 个会话）' : '')); }
+            else showToast('导入失败：' + it.title + ' → ' + (r && r.reason));
+          }
+          if (done) await loadProjects();
+        });
+        $projmenu.appendChild(his);
+      }).catch(() => {});
+    }
     $projmenu.classList.add('open');
     // 项目卡缩略图（取各项目当前空间的平面图）
     if (window.aqara && window.aqara.projectThumb) {
@@ -980,41 +1059,272 @@
           showToast('✗ ' + ((r && r.reason) || (f && f.message) || '控制失败'));
         }
       }));
+    } else if (type === 'app') {
+      // App 面板：直接渲染项目库里的 H5 产物（preview/index.html），不走上传/CDN
+      const ap = (state && state.appPanel) || null;
+      const rel = ap && ap.dir ? ap.dir : '';
+      panel.innerHTML = `
+        <div class="designer-bar"><b>App 面板</b><span id="app-name">${ap && ap.name ? String(ap.name).slice(0, 40) : (rel || '尚未生成')}</span>
+          <button id="app-open" class="tabadd ico" title="用系统浏览器打开">↗</button>
+          <button id="app-reload" class="tabadd ico" title="重新载入">⟳</button></div>
+        <iframe class="designer-frame" id="app-frame" src="about:blank"></iframe>
+        <div id="app-empty" class="designer-empty">让 Agent 生成 App 看板（Home / Devices / Smart），生成后这里会自动打开。</div>`;
+      const frame = panel.querySelector('#app-frame');
+      const empty = panel.querySelector('#app-empty');
+      const loadApp = async () => {
+        if (!rel) { frame.style.display = 'none'; empty.style.display = 'flex'; return; }
+        const r = (window.aqara && window.aqara.appPanelUrl) ? await window.aqara.appPanelUrl(rel) : null;
+        if (!r || !r.ok) {
+          frame.style.display = 'none'; empty.style.display = 'flex';
+          empty.textContent = (r && r.reason) || 'App 面板尚未生成';
+          return;
+        }
+        empty.style.display = 'none'; frame.style.display = 'block';
+        frame.src = r.url + '?t=' + Date.now();
+      };
+      loadApp();
+      panel.querySelector('#app-reload').addEventListener('click', loadApp);
+      panel.querySelector('#app-open').addEventListener('click', async () => {
+        if (!rel) { showToast('还没有 App 面板产物'); return; }
+        if (window.aqara && window.aqara.openLibraryItem) await window.aqara.openLibraryItem(rel + '/preview/index.html');
+      });
     } else if (type === 'scenes') {
+      // ---------- 场景面板：状态 / 校验 / 预览 / 下发 / 执行 ----------
+      const sceneUi = window.__sceneUi || (window.__sceneUi = new Map());   // index -> { result }
+      const scRow = (sc, i) => {
+        const name = (typeof sc === 'string') ? sc : ((sc && sc.name) || ('场景 ' + (i + 1)));
+        const obj = (typeof sc === 'object' && sc) ? sc : {};
+        const nAct = Array.isArray(obj.actions) ? obj.actions.length : 0;
+        const nDev = Array.isArray(obj.actions) ? new Set(obj.actions.map((a) => a && a.deviceId).filter(Boolean)).size : 0;
+        const deployed = !!(obj.studioSceneId);
+        const executed = obj.status === 'executed';
+        const badge = executed ? '<span class="sc-b sc-b-done">已执行</span>'
+          : deployed ? '<span class="sc-b sc-b-mid">已下发</span>'
+          : '<span class="sc-b">草稿</span>';
+        return '<div class="sc-row" data-i="' + i + '">' +
+          '<div class="sc-hd"><span class="sc-name">' + name + '</span>' + badge +
+            '<span class="sc-meta">' + nAct + ' 动作 · ' + nDev + ' 设备</span></div>' +
+          '<div class="sc-checks" data-checks="' + i + '"><span class="sc-dim">未校验</span></div>' +
+          '<div class="sc-acts">' +
+            '<button class="btn tiny" data-act="validate" data-i="' + i + '">校验</button>' +
+            '<button class="btn tiny" data-act="preview" data-i="' + i + '"' + (nAct ? '' : ' disabled') + '>预览</button>' +
+            '<button class="btn tiny" data-act="deploy" data-i="' + i + '">下发到 Studio</button>' +
+            '<button class="btn tiny" data-act="execute" data-i="' + i + '"' + (deployed ? '' : ' disabled title="先下发才能执行"') + '>执行</button>' +
+            (deployed ? '<span class="sc-id">' + String(obj.studioSceneId).slice(0, 18) + '</span>' : '') +
+          '</div>' +
+          '<div class="sc-res' + (sceneUi.get(i) ? ' sc-bad' : '') + '" data-res="' + i + '">' + (sceneUi.get(i) || '') + '</div>' +
+        '</div>';
+      };
+
       panel.innerHTML = `<div class="pad">
-        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-          <div class="btn primary" id="sc-deploy">下发到 Studio</div>
+        <style>
+          .sc-row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--panel2)}
+          .sc-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+          .sc-name{font-weight:700;font-size:13px}
+          .sc-meta{font-size:11px;color:var(--dim);margin-left:auto}
+          .sc-b{font-size:10px;padding:1px 6px;border-radius:5px;border:1px solid var(--line);color:var(--dim)}
+          .sc-b-mid{border-color:#999;color:#444}
+          .sc-b-done{background:#141414;color:#fff;border-color:#141414}
+          .sc-checks{margin:7px 0;font-size:11px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+          .sc-dim{color:var(--dim)}
+          .sc-ok{color:#1a7f37}.sc-bad{color:#b3261e}
+          .sc-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+          .btn.tiny{padding:3px 9px;font-size:11px;border-radius:6px}
+          .btn.tiny:disabled{opacity:.45;cursor:not-allowed}
+          .sc-id{font-size:10px;color:var(--dim);font-family:ui-monospace,Menlo,monospace}
+          .sc-res{font-size:11px;margin-top:7px;white-space:pre-wrap;line-height:1.55}
+          .sc-res:empty{display:none}
+          .sc-issue{color:#b3261e;margin-left:2px}
+          .sc-fix{color:#8a5a00}
+          .sc-fix .li{margin-left:2px}
+          .pull-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);font-size:11.5px}
+          .pull-row:last-child{border-bottom:0}
+          .pull-name{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+          .pull-id{color:var(--dim);font-family:ui-monospace,Menlo,monospace;font-size:10px}
+          .pull-time{color:var(--dim);margin-left:auto}
+        </style>
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;">
+          <div class="btn primary" id="sc-deploy-all">下发全部</div>
           <div class="btn" id="sc-pull">拉取场景</div>
           <div class="btn" id="sc-pull-au">拉取自动化</div>
+          <span id="sc-studio" style="font-size:11px;color:var(--dim);margin-left:auto;"></span>
         </div>
         <div class="sec-title">场景 / SCENES</div>
-        <div class="chips">${(state.scenes || []).map(s => { const nm = (typeof s === 'string') ? s : ((s && s.name) || '场景'); return `<span class="chip" data-send="应用场景：${nm}">${nm}</span>`; }).join('')}</div>
+        <div id="sc-list">${(state.scenes || []).length ? (state.scenes || []).map((sc, i) => scRow(sc, i)).join('')
+          : '<div class="dhint">还没有场景。在对话里说「做个回家模式」，生成后会出现在这里。</div>'}</div>
         <div class="sec-title">自动化 / AUTOMATIONS</div>
-        <div class="cards">${(state.automations || []).map(x => `<div class="card"><div class="t">${x.title || x.name || ''}</div><div class="d">${x.detail || ''}</div></div>`).join('')}</div>
-        <div class="sec-title">Studio 返回 / RESULT</div>
-        <div id="sc-result" class="pstatus" style="white-space:pre-wrap;max-height:220px;overflow:auto;"></div>
+        <div id="sc-autos">${(state.automations || []).length
+          ? (state.automations || []).map((x) => '<div class="card"><div class="t">' + (x.title || x.name || '') + '</div><div class="d">' + (x.detail || '') + '</div></div>').join('')
+          : '<div class="dhint">还没有自动化。</div>'}</div>
+        <div class="sec-title" style="display:flex;align-items:center;gap:8px;">Studio 里已有的 <span id="sc-pull-count" style="font-weight:400;color:var(--dim);"></span></div>
+        <div id="sc-pulled"><div class="dhint">点「拉取场景」或「拉取自动化」，从 Studio 读取（不会改动 Studio）。</div></div>
       </div>`;
-      const scBox = () => panel.querySelector('#sc-result');
-      const scDeploy = panel.querySelector('#sc-deploy');
-      if (scDeploy) scDeploy.addEventListener('click', async () => {
+
+      // Studio 连接状态
+      (async () => {
+        try {
+          const st = (window.aqara && window.aqara.studioStatus) ? await window.aqara.studioStatus() : null;
+          const el = panel.querySelector('#sc-studio');
+          if (!el) return;
+          if (st && st.connected) el.innerHTML = '<span class="sc-ok">●</span> Studio 已连接' + (st.devices ? (' · ' + st.devices + ' 台设备') : '');
+          else el.innerHTML = '<span class="sc-bad">●</span> Studio 未连接';
+        } catch (_) {}
+      })();
+
+      const setRes = (i, html, cls) => {
+        sceneUi.set(i, html);                     // 面板重建后仍能看到上次结论
+        const el = panel.querySelector('[data-res="' + i + '"]');
+        if (!el) return;
+        el.className = 'sc-res' + (cls ? ' ' + cls : '');
+        el.innerHTML = html;
+      };
+      const refreshState = async () => {
+        try {
+          const s2 = (window.aqara && window.aqara.getState) ? await window.aqara.getState() : null;
+          if (s2) state = s2;
+        } catch (_) {}
+      };
+
+      // 校验：分项展示（动作 / 映射 / 设备类型）
+      const runValidate = async (i, quiet) => {
+        const box = panel.querySelector('[data-checks="' + i + '"]');
+        if (box) box.innerHTML = '<span class="sc-dim">校验中…</span>';
+        const r = (window.aqara && window.aqara.sceneValidate) ? await window.aqara.sceneValidate({ index: i }) : null;
+        if (!r || !r.ok) {
+          if (box) box.innerHTML = '<span class="sc-bad">✗ ' + ((r && r.reason) || '校验失败') + '</span>';
+          return null;
+        }
+        if (box) {
+          box.innerHTML = (r.checks || []).map((c) =>
+            '<span class="' + (c.ok ? 'sc-ok' : 'sc-bad') + '">' + (c.ok ? '✓' : '✗') + ' ' + c.label + '：' + c.detail + '</span>'
+          ).join('');
+        }
+        if (!quiet) {
+          if (r.canDeploy) setRes(i, '<span class="sc-ok">✓ 校验通过，可以下发到 Studio</span>');
+          else {
+            const bad = (r.checks || []).filter((c) => !c.ok);
+            const detail = bad.map((c) => {
+              const list = (c.unresolved || c.unsupported || []).map((u) => '· ' + (u.name || u.deviceId || u)).join('\n');
+              return '✗ ' + c.label + '：' + c.detail + (list ? '\n' + list : '');
+            }).join('\n');
+            setRes(i, detail, 'sc-bad');
+          }
+        }
+        return r;
+      };
+
+      panel.querySelectorAll('[data-act]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const i = Number(btn.getAttribute('data-i'));
+          const act = btn.getAttribute('data-act');
+
+          if (act === 'validate') { await runValidate(i, false); return; }
+
+          if (act === 'preview') {
+            const r = (window.aqara && window.aqara.scenePreview) ? await window.aqara.scenePreview({ index: i }) : null;
+            if (r && r.ok) { setRes(i, '<span class="sc-ok">▶ 已在右侧 3D 里预览（不改变真实设备）</span>'); showToast('预览中：' + r.name); }
+            else setRes(i, '✗ ' + ((r && r.reason) || '预览失败'), 'sc-bad');
+            return;
+          }
+
+          if (act === 'deploy') {
+            // 先校验，有问题就直接展示，不打扰 Studio
+            const v = await runValidate(i, true);
+            if (v && !v.canDeploy) {
+              await runValidate(i, false);
+              showToast('校验未通过，未下发');
+              return;
+            }
+            if (!window.confirm('把「' + ((v && v.name) || '该场景') + '」下发到 Studio？会创建一个真实场景。')) return;
+            btn.disabled = true; const old = btn.textContent; btn.textContent = '下发中…';
+            const r = (window.aqara && window.aqara.sceneDeploy) ? await window.aqara.sceneDeploy({ index: i, confirm: true }) : null;
+            btn.disabled = false; btn.textContent = old;
+            if (r && r.ok) {
+              let msg = '<span class="sc-ok">✓ 已下发到 Studio · sceneId ' + (r.sceneId || '-') + '</span>';
+              if (r.repairs && r.repairs.length) {
+                msg += '<div class="sc-fix" style="margin-top:4px">⚙ Studio 校验未通过，已自动修正后下发：' +
+                  r.repairs.map((x) => '<div class="li">· ' + x + '</div>').join('') + '</div>';
+              }
+              setRes(i, msg);
+              showToast((r.repairs && r.repairs.length) ? ('✓ 已自动修正 ' + r.repairs.length + ' 处后下发成功') : '✓ 下发成功');
+              await refreshState();
+              activateTab(activeId, true);
+            } else {
+              const f = r || {};
+              let msg = '✗ 下发失败：' + (f.message || f.reason || '未知');
+              if (f.reason === 'need_mapping' && f.unresolved) msg += '\n' + f.unresolved.map((u) => '· ' + (u.name || u.deviceId)).join('\n');
+              if (f.reason === 'unsupported_devices' && f.unsupported) msg += '\n' + f.unsupported.map((u) => '· ' + (u.name || u.deviceId)).join('\n');
+              setRes(i, msg, 'sc-bad');
+              showToast('✗ 下发失败');
+            }
+            return;
+          }
+
+          if (act === 'execute') {
+            if (!window.confirm('现在执行这个场景？会立即作用到真实设备。')) return;
+            btn.disabled = true; const old = btn.textContent; btn.textContent = '执行中…';
+            const r = (window.aqara && window.aqara.sceneExecute) ? await window.aqara.sceneExecute({ index: i, confirm: true }) : null;
+            btn.disabled = false; btn.textContent = old;
+            if (r && r.ok) {
+              setRes(i, '<span class="sc-ok">✓ 已执行 · ' + (r.devices || 0) + ' 台设备状态已更新</span>');
+              showToast('✓ 执行成功');
+              await refreshState();
+              activateTab(activeId, true);
+            } else {
+              setRes(i, '✗ 执行失败：' + ((r && (r.reason || r.message)) || '未知'), 'sc-bad');
+              showToast('✗ 执行失败');
+            }
+            return;
+          }
+        });
+      });
+
+      // 批量下发（原有通道，保留但收敛为「全部」）
+      const dAll = panel.querySelector('#sc-deploy-all');
+      if (dAll) dAll.addEventListener('click', async () => {
         const plan = (window.aqara && window.aqara.studioDeployPlan) ? await window.aqara.studioDeployPlan() : null;
         if (!plan || !plan.ok) { showToast('读取下发计划失败'); return; }
-        if (!plan.items.length) { showToast('state.json 里没有场景/自动化可下发'); return; }
+        if (!plan.items.length) { showToast('没有可下发的场景/自动化'); return; }
         if (!window.confirm('将下发 ' + plan.items.length + ' 项到 Studio（场景 ' + plan.scenes + ' / 自动化 ' + plan.automations + '），确认？')) return;
+        dAll.textContent = '下发中…';
         const r = (window.aqara && window.aqara.studioDeploy) ? await window.aqara.studioDeploy({ confirm: true, items: plan.items }) : null;
+        dAll.textContent = '下发全部';
         const okc = (r && r.results) ? r.results.filter((x) => x.ok).length : 0;
         showToast((r && r.ok) ? ('✓ 下发完成 ' + okc + '/' + ((r.results || []).length)) : ('✗ ' + ((r && r.reason) || '下发失败')));
-        if (scBox()) scBox().textContent = JSON.stringify((r && r.results) || r, null, 2).slice(0, 800);
       });
-      ['sc-pull', 'sc-pull-au'].forEach((id) => {
+
+      // 拉取：可视化列表（不打印原始 JSON）
+      const renderPulled = (kind, list) => {
+        const box = panel.querySelector('#sc-pulled');
+        const cnt = panel.querySelector('#sc-pull-count');
+        if (cnt) cnt.textContent = '· ' + list.length + ' 个';
+        if (!box) return;
+        if (!list.length) { box.innerHTML = '<div class="dhint">Studio 里还没有' + (kind === 'automations' ? '自动化' : '场景') + '。</div>'; return; }
+        box.innerHTML = list.map((x) => {
+          const id = x.sceneId || x.automationId || x.id || '';
+          const nm = x.name || x.title || '(未命名)';
+          const t = x.createTime ? new Date(Number(x.createTime)).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+          const et = x.editorType ? String(x.editorType) : '';
+          return '<div class="pull-row"><span class="pull-name">' + nm + '</span>' +
+            (et ? '<span class="sc-b">' + et + '</span>' : '') +
+            '<span class="pull-id">' + id + '</span>' +
+            '<span class="pull-time">' + t + '</span></div>';
+        }).join('');
+      };
+      [['sc-pull', 'scenes'], ['sc-pull-au', 'automations']].forEach(([id, kind]) => {
         const b = panel.querySelector('#' + id);
         if (!b) return;
         b.addEventListener('click', async () => {
-          const kind = (id === 'sc-pull-au') ? 'automations' : 'scenes';
+          const old = b.textContent; b.textContent = '拉取中…';
           const r = (window.aqara && window.aqara.studioPull) ? await window.aqara.studioPull(kind) : null;
-          const list = (r && r.list) || [];
-          showToast('从 Studio 拉取 ' + (kind === 'automations' ? '自动化' : '场景') + ' ' + list.length + ' 个');
-          if (scBox()) scBox().textContent = JSON.stringify(list.slice(0, 8), null, 2).slice(0, 800);
+          b.textContent = old;
+          if (!r || !r.ok) {
+            const box = panel.querySelector('#sc-pulled');
+            if (box) box.innerHTML = '<div class="sc-bad" style="font-size:11.5px">✗ ' + ((r && r.reason) || '拉取失败') + '</div>';
+            showToast('拉取失败'); return;
+          }
+          renderPulled(kind, r.list || []);
+          showToast('已从 Studio 拉取 ' + (r.list || []).length + ' 个' + (kind === 'automations' ? '自动化' : '场景'));
         });
       });
     } else if (type === 'files') {
@@ -2165,15 +2475,44 @@
         if (!r || !r.ok) return;
         renderSpaceBtn(r.spaces, r.activeSpace);
         window.__activeSpaceId = r.activeSpace || '';
-        if (!r.spaces || !r.spaces.length) return;
+        if (!r.spaces || !r.spaces.length) {
+          // 空项目：必须清掉上一个项目残留的 3D/2D
+          try { clearTwinScene('该项目没有 3D 空间'); } catch (_) {}
+          return;
+        }
         const onto = (window.aqara && window.aqara.loadOntology) ? await window.aqara.loadOntology() : null;
         if (onto && onto.ok) {
+          try { hideTwinEmpty(); } catch (_) {}
           try { buildOntologyScene(onto.model, onto.graph); } catch (_) {}
           try { buildPlan2D(onto.model); } catch (_) {}
           setTimeout(() => { try { fpApplyModel(onto.model); } catch (_) {} }, 60);
           try { refreshPlanWarn(); } catch (_) {}
           console.log('[3D] 已加载空间：', ((r.spaces.find((x) => x.id === r.activeSpace) || {}).name) || '');
           window.__activeSpaceId = r.activeSpace || '';
+        } else {
+          // ontology 读不出来时，还有两种可能：
+          //   a) 该空间是 GLB（示例项目常见：demo_twin.glb）→ 直接加载 GLB
+          //   b) 真的什么都没有（新建项目）→ 清空，绝不残留上一个项目的模型
+          let file = '';
+          try {
+            const st = (window.aqara && window.aqara.getState) ? await window.aqara.getState() : null;
+            file = ((st && st.ontology && st.ontology.model && st.ontology.model.file) || '') + '';
+            if (!file) {
+              // ontology 为空：看当前激活空间自己的模型文件（示例项目是 glb）
+              const sps = (st && st.spaces) || [];
+              const act = sps.find((x) => x.id === st.activeSpace) || sps[0];
+              if (act && act.modelFile) file = act.modelFile + '';
+            }
+          } catch (_) {}
+          if (/\.glb$/i.test(file)) {
+            try {
+              const name = file.split('/').pop();
+              await loadGeneratedModel(name);
+              hideTwinEmpty();
+            } catch (_) { try { clearTwinScene('GLB 加载失败'); } catch (_) {} }
+          } else {
+            try { clearTwinScene('该项目没有 3D 空间'); } catch (_) {}
+          }
         }
       };
       const planMetaOf = async () => {
@@ -2319,6 +2658,8 @@
         window.aqara.onSpaceChanged((d) => { window.__activeSpaceId = d && d.id; loadActiveSpace(); });
       }
       setTimeout(() => { loadActiveSpace(); }, 2200);
+      // 供主进程在「切项目」后立刻重载本项目空间，不用等首开延时
+      window.__reloadTwinSpace = () => loadActiveSpace();
 
       const bfp = panel.querySelector('#btnFloorplan');
       let fp = window.__fpModal || null;
@@ -2466,8 +2807,15 @@
         const all = [].concat(rooms, lv.zones || []);
         if (!all.length) return;
         const xs = [], ys = [];
-        all.forEach((r) => (r.boundary || []).forEach((p) => { xs.push(p[0]); ys.push(p[1]); }));
+        // 边界点有两种格式：[x,y] 数组对，或 {x,y} 对象（floorplan 转换器产出后者）
+        all.forEach((r) => (r.boundary || []).forEach((p) => {
+          if (!p) return;
+          xs.push(Array.isArray(p) ? p[0] : p.x);
+          ys.push(Array.isArray(p) ? p[1] : p.y);
+        }));
         if (!xs.length) return;
+        // 认不出格式就直接放弃取景，避免把 NaN 写进相机（会让整个 3D 视图白屏）
+        if (!xs.every((v) => Number.isFinite(v)) || !ys.every((v) => Number.isFinite(v))) return;
         const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
         const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
         glbTarget.set(cx * 0.001, 0.9, -cy * 0.001);
@@ -2841,6 +3189,82 @@
     let planDevEls = new Map();
     let planModel = null;
     let ontoRooms = [];
+
+    // 清空右栏 3D / 2D：切到「没有 3D 空间的项目」时必须调用，
+    // 否则上一个项目的模型会残留（曾表现为：切到空项目仍显示 9楼实验室 的整屋模型）。
+    function clearTwinScene(reason) {
+      try {
+        // 1) 移除所有模型根（ontology 组 / GLB 根），并从场景里摘掉
+        modelRoots.forEach((r) => {
+          try { r.visible = false; } catch (_) {}
+          try { scene.remove(r); } catch (_) {}
+        });
+        modelRoots = [];
+        // 2) 清掉程序化场景（地板 / 墙 / 家具 / 设备 / 天花）
+        [shells, walls, models, deviceGroup, ceilingGroup].forEach((g) => {
+          if (!g) return;
+          while (g.children.length) {
+            try { g.remove(g.children[g.children.length - 1]); } catch (_) { break; }
+          }
+          // 清空后置为可见：空组本来就看不见；若后续有程序化场景再往里加，也不会被永久隐藏
+          try { g.visible = true; } catch (_) {}
+        });
+        // 3) 标签 / 设备映射
+        try { labelSprites.forEach((sp) => { sp.visible = false; }); } catch (_) {}
+        try { labelSprites.length = 0; } catch (_) {}
+        wallGroups = [];
+        ontoDeviceMeshes = [];
+        ontoRooms = [];
+        planDevEls = new Map();
+        planModel = null;
+        usingGlb = false;
+        // 4) 相机回到默认视角
+        try {
+          glbTarget.set(0, 0.9, 0);
+          glbFit = 8; radius = 8; theta = 0.12; phi = 0.78;
+          applyCam();
+        } catch (_) {}
+        // 5) 2D 户型一起清掉，并退出 2D 遮罩
+        try {
+          const svg = panel && panel.querySelector('#plan2d-svg');
+          const info = panel && panel.querySelector('#plan2d-info');
+          if (svg) svg.innerHTML = '';
+          if (info) info.textContent = '还没有 2D 户型';
+        } catch (_) {}
+        try { document.body.classList.remove('show-plan2d'); } catch (_) {}
+        try { const p2 = panel && panel.querySelector('#plan2d'); if (p2) p2.classList.remove('on'); } catch (_) {}
+        // 6) 空态提示（动态创建，幂等）
+        try {
+          // 优先挂到 .stage（它自带 position:relative），否则退回 canvas 父节点并补定位上下文
+          const canvas = renderer && renderer.domElement ? renderer.domElement : null;
+          const stage = canvas && canvas.closest ? canvas.closest('.stage') : null;
+          const host = stage || (canvas ? canvas.parentElement : null);
+          if (host) {
+            try { if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; } catch (_) {}
+            let hint = host.querySelector('#twin-empty');
+            if (!hint) {
+              hint = document.createElement('div');
+              hint.id = 'twin-empty';
+              hint.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;'
+                + 'pointer-events:none;color:var(--dim);font-size:13px;text-align:center;line-height:1.9;';
+              hint.innerHTML = '这个项目还没有 3D 空间<br><span style="font-size:12px;opacity:.8">在左侧对话里上传户型图，或说「做个 3D 空间」即可生成</span>';
+              host.appendChild(hint);
+            }
+            hint.style.display = 'flex';
+          }
+        } catch (_) {}
+        console.log('[3D] 已清空右栏场景', reason ? '（' + reason + '）' : '');
+      } catch (e) { console.error('[3D] 清空场景失败', e && e.message); }
+    }
+    window.__clearTwinScene = clearTwinScene;
+    // 有内容渲染时把空态提示收起来
+    function hideTwinEmpty() {
+      try {
+        const host = renderer && renderer.domElement ? renderer.domElement.parentElement : null;
+        const hint = host && host.querySelector('#twin-empty');
+        if (hint) hint.style.display = 'none';
+      } catch (_) {}
+    }
     async function loadGeneratedModel(name) {
       const buf = (window.aqara && window.aqara.loadGenerated) ? await window.aqara.loadGenerated(name) : null;
       if (!buf) { showToast('读取模型失败：' + name); return; }
@@ -3004,9 +3428,16 @@
         sp.position.set(x, y, z);
         group.add(sp); nLb++;
       };
+      // 边界点归一化：兼容 [x,y] 数组对与 {x,y} 对象两种格式（floorplan 转换器产出后者），并丢掉坏点
+      const xyPts = (b) => (Array.isArray(b) ? b : [])
+        .map((p) => (Array.isArray(p) ? { x: p[0], y: p[1] } : p))
+        .filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+      const centroid = (b) => { const o = xyPts(b); return o.length ? { x: o.reduce((s, p) => s + p.x, 0) / o.length, y: o.reduce((s, p) => s + p.y, 0) / o.length } : null; };
       const addFloor = (boundary, elevMm, color) => {
         if (!Array.isArray(boundary) || boundary.length < 3) return;
-        const shape = new THREE.Shape(boundary.map((pt) => new THREE.Vector2(pt[0] * M, pt[1] * M)));
+        const pts = xyPts(boundary);
+        if (pts.length < 3) return;
+        const shape = new THREE.Shape(pts.map((pt) => new THREE.Vector2(pt.x * M, pt.y * M)));
         const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.y = (elevMm || 0) * M;
@@ -3018,7 +3449,9 @@
           const a = w.startPoint, b = w.endPoint; if (!a || !b) return;
           const dx = (b.x - a.x) * M, dy = (b.y - a.y) * M;
           const len = Math.hypot(dx, dy); if (len < 0.02) return;
-          const th = (w.thickness || 100) * M, hh = (w.height || 2800) * M;
+          const thMm = Number.isFinite(w.thickness) ? w.thickness : 100;
+          if (!(thMm > 0)) return;   // 厚度 0 = 敞口（separator / column_face），3D 里不建墙
+          const th = thMm * M, hh = (w.height || 2800) * M;
           const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, hh, th), new THREE.MeshStandardMaterial({ color: 0xcfcfca, roughness: 0.95 }));
           mesh.position.set(((a.x + b.x) / 2) * M, hh / 2, -((a.y + b.y) / 2) * M);
           mesh.rotation.y = Math.atan2(dy, dx);
@@ -3069,11 +3502,11 @@
         addWindows(lv.windows);
         addDevices(lv.devices);
         (lv.rooms || []).forEach((r) => {
-          const np = r.namePoint || (r.boundary && r.boundary.length ? { x: r.boundary.reduce((s, p) => s + p[0], 0) / r.boundary.length, y: r.boundary.reduce((s, p) => s + p[1], 0) / r.boundary.length } : null);
+          const np = r.namePoint || centroid(r.boundary);
           if (np) { makeLabel(r.name, np.x * M, 1.6, -np.y * M, 1.1); ontoRooms.push(r.name); }
         });
         (lv.zones || []).forEach((z) => {
-          const np = z.namePoint || (z.boundary && z.boundary.length ? { x: z.boundary.reduce((s2, p2) => s2 + p2[0], 0) / z.boundary.length, y: z.boundary.reduce((s2, p2) => s2 + p2[1], 0) / z.boundary.length } : null);
+          const np = z.namePoint || centroid(z.boundary);
           if (np) { makeLabel(z.name, np.x * M, 1.15, -np.y * M, 0.78); ontoRooms.push(z.name); }
         });
       });
@@ -3431,6 +3864,10 @@
     reHighlight();
     applyFocus();
     if (!full && typeof window.__twinOnState === 'function') { try { window.__twinOnState(state); } catch (_) {} }
+    // 切项目后：立刻重载本项目的空间（3D）——不依赖首开时的 2.2s 延时
+    if (full && typeof window.__reloadTwinSpace === 'function') {
+      setTimeout(() => { try { window.__reloadTwinSpace(); } catch (_) {} }, 320);
+    }
   }
 
   // 主题：读取 + 订阅
@@ -3450,17 +3887,56 @@
       }
     } catch (_) {}
     loadProjects();
+    // 左栏新建的工作区被接管为项目后，右栏要立刻能看到它
+    if (window.aqara && window.aqara.onProjectsChanged) {
+      window.aqara.onProjectsChanged(async () => {
+        await loadProjects();
+        if ($projmenu.classList.contains('open')) {
+          // 菜单正开着：关掉重开，让列表按最新项目重建
+          $projmenu.classList.remove('open');
+          document.getElementById('projmore').click();
+        }
+      });
+    }
     addTab('twin', true);
-    addTab('partners', false);
     addTab('devices', false);
     addTab('files', false);
     renderCtx();
     if (window.aqara && window.aqara.onState) {
       window.aqara.onState((s) => {
         if (!s) return;
-        const hadDesigner = !!(state && state.designer && (state.designer.file || state.designer.path));
+        let hadAppPanelDir = ((state && state.appPanel && state.appPanel.dir) || '');
+    const hadDesigner = !!(state && state.designer && (state.designer.file || state.designer.path));
+        const lastProj = (state && state.project && state.project.name) || '';
+        const nextProj = (s.project && s.project.name) || '';
+        const projSwitched = lastProj !== nextProj;
         state = s;
         renderAll();
+        if (projSwitched) {
+          // 切项目：先退出 2D 户型遮罩（否则盖住 3D），再切到「数字孪生」重建本项目 3D
+          try { document.body.classList.remove('show-plan2d'); window.dispatchEvent(new Event('aqara-hide-2d')); } catch (_) {}
+          const tw = tabs.find((x) => x.type === 'twin');
+          if (tw) activateTab(tw.id); else addTab('twin', true);
+          // 文件区跟着换项目：重建并重新拉本项目产物
+          const ft = tabs.find((x) => x.type === 'files');
+          if (ft && panelEls[ft.id]) { try { buildPanel(panelEls[ft.id], 'files'); } catch (_) {} }
+          // App 面板也要跟着换项目：有产物就重建，没有就显示空态（不能留着上一个项目的看板）
+          hadAppPanelDir = (s.appPanel && s.appPanel.dir) || '';
+          const at0 = tabs.find((x) => x.type === 'app');
+          if (at0 && panelEls[at0.id]) { try { buildPanel(panelEls[at0.id], 'app'); } catch (_) {} }
+          setTimeout(() => { try { if (typeof window.__reloadTwinSpace === 'function') window.__reloadTwinSpace(); } catch (_) {} }, 380);
+          showToast('已切换项目：' + (nextProj || '未命名'));
+          return;
+        }
+        // App 面板产物更新 → 刷新已开的标签；首次出现则自动打开
+        const apPrev = hadAppPanelDir;
+        const apNow = (s.appPanel && s.appPanel.dir) || '';
+        if (apNow !== apPrev) {
+          const at = tabs.find((x) => x.type === 'app');
+          if (at && panelEls[at.id]) { try { buildPanel(panelEls[at.id], 'app'); if (apNow) activateTab(at.id); } catch (_) {} }
+          else if (apNow) { try { addTab('app', true); } catch (_) {} }
+        }
+        hadAppPanelDir = apNow;
         const hasDesigner = !!(s.designer && (s.designer.file || s.designer.path));
         if (hasDesigner && (!hadDesigner || s.ui && s.ui.focus === 'designer')) {
           const t = tabs.find((x) => x.type === 'designer');
@@ -3470,12 +3946,26 @@
         showToast('⟳ 工作区已更新（state.json 变化）');
       });
     }
+    // App 面板产物落地 → 立刻打开/刷新（不用等 state 轮询）
+    if (window.aqara && window.aqara.onAppPanelReady) {
+      window.aqara.onAppPanelReady(() => {
+        const t = tabs.find((x) => x.type === 'app');
+        if (t) { activateTab(t.id); try { buildPanel(panelEls[t.id], 'app'); } catch (_) {} }
+        else { try { addTab('app', true); } catch (_) {} }
+      });
+    }
     // 左栏入口 → 激活/新建对应标签
     if (window.aqara && window.aqara.onActivateTab) {
       window.aqara.onActivateTab((type) => {
+        // 搭子·技能·连接器：已改为独立页面（整窗覆盖对话区）
+        if (type === 'partners') { if (window.aqara && window.aqara.openPage) window.aqara.openPage('partners'); return; }
         if (!DEFS[type]) return;
         const t = tabs.find((x) => x.type === type);
         if (t) activateTab(t.id); else addTab(type, true);
+        // 切项目后主进程会发 activate-tab=twin：立即重建本项目的 3D，不靠首开延时
+        if (type === 'twin') {
+          setTimeout(() => { try { if (typeof window.__reloadTwinSpace === 'function') window.__reloadTwinSpace(); } catch (_) {} }, 360);
+        }
       });
     }
     // 对话里粘贴户型图 → 识别完成：切到数字孪生并渲染 2D 户型
@@ -3506,8 +3996,10 @@
     // 从输入框「连接器」菜单跳转 → 打开对应连接器卡片并高亮
     if (window.aqara && window.aqara.onFocusConnector) {
       window.aqara.onFocusConnector(async (key) => {
-        const t = tabs.find((x) => x.type === 'partners') || null;
-        if (t) activateTab(t.id); else addTab('partners', true);
+        // 搭子·技能·连接器已改为独立整页：直接打开页面并高亮对应连接器
+        if (window.aqara && window.aqara.openPage) { window.aqara.openPage('partners'); return; }
+        showToast('独立页面不可用');
+        return;
         await new Promise((r) => setTimeout(r, 350));
         const segBtn = [...document.querySelectorAll('#pr-seg [data-tab]')].find((b) => b.textContent === '连接器');
         if (segBtn) segBtn.click();

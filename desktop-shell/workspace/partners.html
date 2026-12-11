@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aqara 空间智能 · 搭子 · 技能 · 连接器</title>
+<style>
+  :root[data-theme="dark"]{
+    --ink:#0b0b0b; --panel:#0e0e0e; --panel2:#121212; --line:#262626; --line2:#333;
+    --fg:#f2f2f2; --muted:#8a8a8a; --dim:#5c5c5c; --chip:#161616; --active:#f2f2f2; --active-fg:#0b0b0b;
+    --card:#131313; --hover:#191919;
+  }
+  :root[data-theme="light"]{
+    --ink:#f5f5f5; --panel:#ffffff; --panel2:#fafafa; --line:#e4e4e4; --line2:#d5d5d5;
+    --fg:#141414; --muted:#707070; --dim:#a6a6a6; --chip:#f0f0f0; --active:#111; --active-fg:#fff;
+    --card:#ffffff; --hover:#f7f7f7;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--fg);background:var(--ink);-webkit-font-smoothing:antialiased}
+  .app{display:flex;height:100%}
+
+  /* ---------- 左侧导航 ---------- */
+  .nav{width:232px;flex:none;background:var(--panel);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;padding:20px 12px 12px}
+  .brand{font-size:22px;font-weight:700;letter-spacing:.02em;padding:0 10px 16px}
+  .nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;
+    color:var(--muted);font-size:13.5px;padding:9px 12px;border-radius:8px;cursor:pointer;text-align:left}
+  .nav button:hover{background:var(--chip);color:var(--fg)}
+  .nav button.on{background:var(--chip);color:var(--fg);font-weight:600}
+  .nav button .ic{width:18px;display:inline-flex;justify-content:center;opacity:.85}
+  .nav .sep{height:1px;background:var(--line);margin:12px 8px}
+
+  .my{margin-top:6px;flex:1;min-height:0;display:flex;flex-direction:column}
+  .my-hd{font-size:11.5px;color:var(--dim);padding:6px 12px;display:flex;justify-content:space-between}
+  .my-list{overflow:auto;padding-bottom:8px}
+  .my-list .row{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:7px;
+    font-size:12.5px;color:var(--muted);cursor:default}
+  .my-list .row:hover{background:var(--chip);color:var(--fg)}
+  .my-list .row .dot{width:6px;height:6px;border-radius:50%;background:var(--dim);flex:none}
+  .my-list .row.off .nm{text-decoration:line-through;color:var(--dim)}
+  .my-list .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .nav-ft{border-top:1px solid var(--line);padding-top:10px}
+  .nav-ft button{justify-content:center;color:var(--fg);border:1px solid var(--line2)}
+  .nav-ft button:hover{background:var(--active);color:var(--active-fg);border-color:var(--active)}
+
+  /* ---------- 右主区 ---------- */
+  main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--panel2)}
+  header{flex:none;padding:22px 28px 12px;border-bottom:1px solid var(--line)}
+  .hd-row{display:flex;align-items:center;gap:14px}
+  h1{font-size:21px;margin:0;font-weight:700}
+  .hd-sub{color:var(--muted);font-size:12.5px;margin-top:6px}
+  .tools{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .tools input{width:280px;max-width:34vw;background:var(--panel);border:1px solid var(--line2);
+    color:var(--fg);border-radius:8px;padding:8px 11px;font-size:13px;outline:none}
+  .tools input:focus{border-color:var(--muted)}
+  .tools button{background:var(--panel);border:1px solid var(--line2);color:var(--fg);
+    border-radius:8px;padding:8px 11px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+  .tools button:hover{background:var(--hover)}
+
+  .scroll{flex:1;overflow:auto;padding:18px 28px 40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 16px;
+    display:flex;flex-direction:column;gap:9px;transition:border-color .12s}
+  .card:hover{border-color:var(--line2)}
+  .c-top{display:flex;align-items:flex-start;gap:11px}
+  .mark{width:38px;height:38px;flex:none;border-radius:10px;background:var(--chip);
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--fg)}
+  .c-name{font-size:14px;font-weight:650;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .badge{font-size:10.5px;font-weight:600;color:var(--muted);border:1px solid var(--line2);
+    border-radius:5px;padding:1px 6px;letter-spacing:.02em}
+  .badge.on{color:var(--active-fg);background:var(--active);border-color:var(--active)}
+  .c-intro{font-size:12.5px;color:var(--muted);line-height:1.6;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .tags{display:flex;gap:6px;flex-wrap:wrap}
+  .tags i{font-style:normal;font-size:11px;color:var(--muted);background:var(--chip);
+    border-radius:5px;padding:2px 7px}
+  .acts{display:flex;gap:8px;margin-top:2px}
+  .acts button{flex:none;background:transparent;border:1px solid var(--line2);color:var(--fg);
+    border-radius:7px;padding:6px 11px;font-size:12px;cursor:pointer}
+  .acts button:hover{background:var(--hover)}
+  .acts button.p{background:var(--active);color:var(--active-fg);border-color:var(--active)}
+  .acts button.p:hover{opacity:.85}
+  .acts button.danger:hover{border-color:#a33;color:#e88}
+
+  .empty{color:var(--dim);font-size:13px;padding:40px 4px;text-align:center}
+  .note{font-size:12px;color:var(--dim);margin:12px 2px 0}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+    background:var(--chip);border-radius:4px;padding:1px 5px;color:var(--muted)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    background:var(--active);color:var(--active-fg);font-size:12.5px;font-weight:600;
+    padding:9px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .16s}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="nav">
+    <div class="brand">扩展</div>
+    <button data-sec="partners" class="on"><span class="ic">◧</span>搭子</button>
+    <button data-sec="skills"><span class="ic">✎</span>技能</button>
+    <button data-sec="connectors"><span class="ic">⇄</span>连接器</button>
+    <div class="sep"></div>
+    <div class="my">
+      <div class="my-hd"><span>我的技能</span><span id="myCount"></span></div>
+      <div class="my-list" id="myList"></div>
+    </div>
+    <div class="nav-ft">
+      <button id="back"><span class="ic">←</span>返回对话</button>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="hd-row">
+        <h1 id="pageTitle">搭子</h1>
+        <div class="tools">
+          <input id="q" placeholder="搜索名称、能力或标签">
+          <button id="refBtn" title="刷新">↻</button>
+        </div>
+      </div>
+      <div class="hd-sub" id="pageSub">选择一个搭子，把它的能力装进这个项目</div>
+    </header>
+    <div class="scroll">
+      <div class="grid" id="grid"></div>
+      <div class="note" id="note"></div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  };
+  let toastTimer = null;
+  const toast = (msg) => {
+    const t = $('#toast');
+    t.textContent = String(msg || '');
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  };
+
+  const SEC_TITLE = { partners: '搭子', skills: '技能', connectors: '连接器' };
+  const SEC_SUB = {
+    partners: '选择一个搭子，把它的能力装进这个项目',
+    skills: '技能是 Agent 真正能调用的能力，启用后立刻生效',
+    connectors: '连接器负责把外部工具接进来（浏览器 / 本机接口 / MCP）',
+  };
+
+  let sec = 'partners';
+  let keyword = '';
+  let data = { partners: [], skills: [], connectors: [] };
+  let ctx = { project: '', skillsDir: '' };
+
+  const api = () => window.aqaraPage || {};
+
+  // ---------- 数据装载 ----------
+  async function loadAll() {
+    try { ctx = (await api().context?.()) || ctx; } catch (_) {}
+    const [p, s, c] = await Promise.all([
+      api().listPartners ? api().listPartners() : Promise.resolve(null),
+      api().listSkills ? api().listSkills() : Promise.resolve(null),
+      api().listConnectors ? api().listConnectors() : Promise.resolve(null),
+    ]);
+    data.partners = (p && Array.isArray(p.partners)) ? p.partners : [];
+    data.skills = Array.isArray(s) ? s : [];
+    data.connectors = (c && Array.isArray(c.servers)) ? c.servers : [];
+    data.connectorMeta = (c && { configPath: c.configPath, exists: c.exists }) || {};
+    renderMy();
+    render();
+  }
+
+  // 左栏「我的技能」：真实安装的技能（禁用的划掉）
+  function renderMy() {
+    const box = $('#myList');
+    box.innerHTML = '';
+    const list = data.skills || [];
+    $('#myCount').textContent = list.length ? list.length + ' 个' : '';
+    if (!list.length) {
+      box.appendChild(el('div', 'row', '暂无已安装的技能'));
+      return;
+    }
+    list.forEach((s) => {
+      const row = el('div', 'row' + (s.disabled ? ' off' : ''));
+      row.appendChild(el('span', 'dot'));
+      const nm = el('span', 'nm', s.name || s.id);
+      nm.title = (s.description || '') + (s.path ? '\n' + s.path : '');
+      row.appendChild(nm);
+      row.addEventListener('click', () => { sec = 'skills'; syncNav(); keyword = ''; $('#q').value = ''; render(); });
+      box.appendChild(row);
+    });
+  }
+
+  function syncNav() {
+    document.querySelectorAll('.nav button[data-sec]').forEach((b) => {
+      b.classList.toggle('on', b.getAttribute('data-sec') === sec);
+    });
+    $('#pageTitle').textContent = SEC_TITLE[sec] || '扩展';
+    $('#pageSub').textContent = SEC_SUB[sec] || '';
+  }
+
+  const hit = (...parts) => {
+    if (!keyword) return true;
+    const k = keyword.toLowerCase();
+    return parts.filter(Boolean).join(' ').toLowerCase().indexOf(k) >= 0;
+  };
+
+  // ---------- 卡片渲染 ----------
+  function card(opts) {
+    const c = el('div', 'card');
+    const top = el('div', 'c-top');
+    const mk = el('div', 'mark', opts.mark || (opts.name || '?').slice(0, 1));
+    top.appendChild(mk);
+    const box = el('div');
+    box.style.minWidth = '0';
+    const nm = el('div', 'c-name');
+    nm.appendChild(el('span', null, opts.name || opts.id || ''));
+    (opts.badges || []).forEach((b) => nm.appendChild(el('span', 'badge' + (b.on ? ' on' : ''), b.text)));
+    box.appendChild(nm);
+    top.appendChild(box);
+    c.appendChild(top);
+    if (opts.intro) c.appendChild(el('div', 'c-intro', opts.intro));
+    if (opts.tags && opts.tags.length) {
+      const tg = el('div', 'tags');
+      opts.tags.slice(0, 6).forEach((t) => tg.appendChild(el('i', null, t)));
+      c.appendChild(tg);
+    }
+    if (opts.actions && opts.actions.length) {
+      const ac = el('div', 'acts');
+      opts.actions.forEach((a) => {
+        const b = el('button', a.primary ? 'p' : (a.danger ? 'danger' : ''), a.text);
+        b.addEventListener('click', () => a.onClick(b));
+        ac.appendChild(b);
+      });
+      c.appendChild(ac);
+    }
+    return c;
+  }
+
+  function render() {
+    syncNav();
+    const grid = $('#grid');
+    grid.innerHTML = '';
+    const note = $('#note');
+    note.innerHTML = '';
+    let n = 0;
+
+    if (sec === 'partners') {
+      (data.partners || []).forEach((p) => {
+        if (!hit(p.name, p.intro, (p.tags || []).join(' '), p.category)) return;
+        n++;
+        grid.appendChild(card({
+          mark: p.mark || (p.name || '').slice(0, 1),
+          name: p.name,
+          intro: p.intro,
+          tags: p.tags,
+          badges: p.official ? [{ text: '官方' }] : [],
+          actions: [
+            {
+              text: '使用', primary: true,
+              onClick: async () => {
+                const prompt = p.prompt || ('请按「' + p.name + '」的职责帮我处理当前空间里的任务。');
+                try { await api().close?.(); } catch (_) {}
+                try { api().send?.(prompt); } catch (_) {}
+                toast('已交给 Agent：' + p.name);
+              },
+            },
+            {
+              text: '装为技能',
+              onClick: async (btn) => {
+                btn.disabled = true;
+                const r = await (api().ensurePartnerSkill ? api().ensurePartnerSkill(p.id) : null);
+                btn.disabled = false;
+                if (r && r.ok) { toast(r.created ? '已装为技能' : '该技能已存在'); loadAll(); }
+                else toast('装为技能失败：' + ((r && r.reason) || '未知'));
+              },
+            },
+          ],
+        }));
+      });
+      note.innerHTML = '当前项目：<code>' + (ctx.project || '未选择') + '</code>　使用搭子会把指令发到左侧对话，Agent 会按该搭子的职责执行。';
+    }
+
+    if (sec === 'skills') {
+      (data.skills || []).forEach((s) => {
+        if (!hit(s.name, s.description, s.whenToUse, s.id)) return;
+        n++;
+        grid.appendChild(card({
+          mark: (s.name || '?').slice(0, 1),
+          name: s.name,
+          intro: s.description || s.whenToUse || '（无说明）',
+          tags: s.updatedAt ? ['更新 ' + s.updatedAt] : [],
+          badges: s.disabled ? [{ text: '已停用' }] : [{ text: '已启用', on: true }],
+          actions: [
+            {
+              text: s.disabled ? '启用' : '停用', primary: !s.disabled,
+              onClick: async (btn) => {
+                btn.disabled = true;
+                const r = await (api().setSkillEnabled ? api().setSkillEnabled(s.id, !!s.disabled) : null);
+                btn.disabled = false;
+                if (r && r.ok) { toast(s.disabled ? '已启用' : '已停用'); loadAll(); }
+                else toast('操作失败：' + ((r && r.reason) || '未知'));
+              },
+            },
+            { text: '在访达中显示', onClick: () => { try { api().openSkill?.(s.path); } catch (_) {} } },
+            {
+              text: '删除', danger: true,
+              onClick: async (btn) => {
+                if (!window.confirm('删除技能「' + (s.name || s.id) + '」？目录会被移除。')) return;
+                btn.disabled = true;
+                const r = await (api().deleteSkill ? api().deleteSkill(s.id, s.disabled, true) : null);
+                btn.disabled = false;
+                if (r && r.ok) { toast('已删除'); loadAll(); }
+                else toast('删除失败：' + ((r && r.reason) || '未知'));
+              },
+            },
+          ],
+        }));
+      });
+      note.innerHTML = '技能目录：<code>' + (ctx.skillsDir || '~/.dsh/skills') + '</code>　启用/停用即时生效，Agent 下一轮就能看到。';
+    }
+
+    if (sec === 'connectors') {
+      (data.connectors || []).forEach((c) => {
+        if (!hit(c.name, c.intro, c.id, (c.tags || []).join(' '), c.statusText)) return;
+        n++;
+        const on = String(c.status || '').toLowerCase() === 'on' || c.status === true
+          || String(c.statusText || '').indexOf('已连接') >= 0 || String(c.statusText || '').indexOf('已启用') >= 0;
+        grid.appendChild(card({
+          mark: c.mark || (c.name || '?').slice(0, 1),
+          name: c.name,
+          intro: c.intro || '（无说明）',
+          tags: c.tags,
+          badges: [{ text: c.statusText || (on ? '已启用' : '未启用'), on }],
+          actions: [
+            {
+              text: on ? '停用' : '启用', primary: !on,
+              onClick: async (btn) => {
+                btn.disabled = true;
+                const r = await (api().toggleConnector ? api().toggleConnector(c.id) : null);
+                btn.disabled = false;
+                if (r && r.ok) { toast('已' + (on ? '停用' : '启用')); loadAll(); }
+                else toast('操作失败：' + ((r && r.reason) || '未知'));
+              },
+            },
+            { text: '查看配置', onClick: () => { try { api().openMcpConfig?.(); } catch (_) {} } },
+          ],
+        }));
+      });
+      const mp = data.connectorMeta || {};
+      note.innerHTML = '配置文件：<code>' + (mp.configPath || 'connectors.json') + '</code>' + (mp.exists ? '' : '（尚未生成）');
+    }
+
+    if (!n) grid.appendChild(el('div', 'empty', keyword ? '没有匹配的条目' : '这个分组还没有内容'));
+  }
+
+  // ---------- 交互 ----------
+  document.querySelectorAll('.nav button[data-sec]').forEach((b) => {
+    b.addEventListener('click', () => {
+      sec = b.getAttribute('data-sec');
+      keyword = '';
+      $('#q').value = '';
+      render();
+    });
+  });
+  $('#q').addEventListener('input', (e) => { keyword = e.target.value.trim(); render(); });
+  $('#refBtn').addEventListener('click', () => { toast('刷新中…'); loadAll(); });
+  $('#back').addEventListener('click', () => { try { api().close?.(); } catch (_) {} });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); try { api().close?.(); } catch (_) {} }
+  });
+
+  // 主题跟随主窗
+  (async () => {
+    try {
+      const t = await api().getTheme?.();
+      if (t) document.documentElement.setAttribute('data-theme', t);
+    } catch (_) {}
+    try {
+      api().onTheme?.((t) => { if (t) document.documentElement.setAttribute('data-theme', t); });
+    } catch (_) {}
+  })();
+
+  // 每次打开都重新拉一次（技能目录可能被 Agent 改过）
+  (async () => {
+    await loadAll();
+    try { api().onFocusConnector?.((k) => { if (k) { sec = 'connectors'; keyword = String(k); $('#q').value = keyword; render(); } }); } catch (_) {}
+  })();
+
+  // 主进程每次打开本页 → 重新拉一次（技能目录可能被 Agent 改过）
+  try { api().onPageOpen?.(() => loadAll()); } catch (_) {}
+</script>
+</body>
+</html>

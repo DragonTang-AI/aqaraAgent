@@ -16,8 +16,14 @@ contextBridge.exposeInMainWorld('aqara', {
   onState: (cb) => { ipcRenderer.on('aqara:state', (_e, s) => { try { cb(s); } catch (_) {} }); },
   // 多项目
   listProjects: () => ipcRenderer.invoke('aqara:list-projects'),
+  // 项目列表变化（左栏新建工作区被接管为项目时，主进程会推一次）
+  onProjectsChanged: (cb) => { ipcRenderer.on('aqara:projects-changed', (_e, d) => { try { cb(d); } catch (_) {} }); },
   switchProject: (name) => ipcRenderer.invoke('aqara:switch-project', name),
   newProject: (name) => ipcRenderer.invoke('aqara:new-project', name),
+  deleteProject: (name) => ipcRenderer.invoke('aqara:delete-project', name),
+  pickImportDir: () => ipcRenderer.invoke('aqara:pick-import-dir'),
+  listImportable: () => ipcRenderer.invoke('aqara:list-importable'),
+  importProject: (opts) => ipcRenderer.invoke('aqara:import-project', opts),
   // 读取本地 GLB 模型（返回 ArrayBuffer）
   loadModel: (name) => ipcRenderer.invoke('aqara:load-model', name),
   // 读取场景清单（灯光/窗帘/开关 34 通道）
@@ -52,6 +58,10 @@ contextBridge.exposeInMainWorld('aqara', {
   libraryThumb: (rel) => ipcRenderer.invoke('aqara:library-thumb', rel),
   openLibraryItem: (rel) => ipcRenderer.invoke('aqara:open-library-item', rel),
   designerUrl: (rel) => ipcRenderer.invoke('aqara:designer-url', rel),
+  // App 面板（H5 看板）：本地渲染，不再上传远端
+  appPanelUrl: (rel) => ipcRenderer.invoke('aqara:apppanel-url', rel),
+  appPanelSelect: (rel) => ipcRenderer.invoke('aqara:apppanel-select', rel),
+  onAppPanelReady: (cb) => { ipcRenderer.on('aqara:apppanel-ready', (_e, d) => { try { cb(d); } catch (_) {} }); },
   memoryGet: () => ipcRenderer.invoke('aqara:memory-get'),
   memorySetFlags: (p) => ipcRenderer.invoke('aqara:memory-set-flags', p),
   memoryAdd: (p) => ipcRenderer.invoke('aqara:memory-add', p),
@@ -97,6 +107,14 @@ contextBridge.exposeInMainWorld('aqara', {
   blenderInstall: () => ipcRenderer.invoke('aqara:blender-install'),
   blenderOpen: () => ipcRenderer.invoke('aqara:blender-open'),
   // Studio（本地直连）
+  // 场景（单个场景的卡片 / 校验 / 预览 / 下发 / 执行）
+  sceneCard: () => ipcRenderer.invoke('aqara:scene-card'),
+  sceneValidate: (p) => ipcRenderer.invoke('aqara:scene-validate', p),
+  sceneResolve: (p) => ipcRenderer.invoke('aqara:scene-resolve', p),
+  scenePreview: (p) => ipcRenderer.invoke('aqara:scene-preview', p),
+  scenePreviewOff: () => ipcRenderer.invoke('aqara:scene-preview-off'),
+  sceneDeploy: (p) => ipcRenderer.invoke('aqara:scene-deploy', p),
+  sceneExecute: (p) => ipcRenderer.invoke('aqara:scene-execute', p),
   studioStatus: () => ipcRenderer.invoke('aqara:studio-status'),
   studioConnect: (c) => ipcRenderer.invoke('aqara:studio-connect', c),
   studioControl: (p) => ipcRenderer.invoke('aqara:studio-control', p),
