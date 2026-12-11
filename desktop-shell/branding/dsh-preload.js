@@ -27,6 +27,12 @@ contextBridge.exposeInMainWorld('aqaraNav', {
 });
 
 // 对话快捷提示词：直接把一句话发给 Agent（复用主进程的 aqara:send）
+// 左栏点击上报：把自己的点击文本交给主进程，由主进程判断是不是「切到了另一个项目」。
+// 只在文本正好等于某个项目名时才生效（不碰 dsh 的 React 状态，只做旁路监听）。
+contextBridge.exposeInMainWorld('aqaraWs', {
+  click: (text) => ipcRenderer.send('aqara:ws-click', String(text || '')),
+});
+
 contextBridge.exposeInMainWorld('aqaraChat', {
   send: (text) => ipcRenderer.send('aqara:send', String(text || '')),
 });

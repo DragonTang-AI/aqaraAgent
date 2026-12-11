@@ -37,10 +37,17 @@
   };
 
   // 用样式表把 logo 换成 Aqara：收起态用图标、展开态用字标；随主题自动换色
+  const BRAND_STYLE_VER = '3';
   const ensureStyle = () => {
-    if (document.getElementById('aqara-brand-style')) return;
+    // 带版本：样式表升级后（新增规则）能对已注入过的旧页面生效，不会被 early-return 卡住
+    const prev = document.getElementById('aqara-brand-style');
+    if (prev) {
+      if (prev.getAttribute('data-ver') === BRAND_STYLE_VER) return;
+      try { prev.remove(); } catch (_) {}
+    }
     const st = document.createElement('style');
     st.id = 'aqara-brand-style';
+    st.setAttribute('data-ver', BRAND_STYLE_VER);
     st.textContent = [
       // 隐藏 DeepSeek 鲸鱼（收起态图标 / hero 图标）
       '[class*="railFish"]{display:none !important;}',
@@ -52,6 +59,8 @@
       'button[class*="MbFrua_brand"] svg{display:none !important;}',
       'button[class*="MbFrua_brand"]{background-image:url("' + LOGO + '");background-repeat:no-repeat;background-position:left center;background-size:auto 22px;min-width:96px;min-height:26px;}',
       'html.aqara-light button[class*="MbFrua_brand"]{filter:brightness(0);}',
+      // 自动记忆的内部提示 + 它的 JSON 回复：不在界面上展示给用户
+      '[data-aqara-mem="1"]{display:none !important;}',
     ].join('\n');
     document.head.appendChild(st);
   };
@@ -78,9 +87,94 @@
       '#aqara-nav .an-lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;}',
       '#aqara-nav.collapsed button{justify-content:center;padding:9px 0;}',
       '#aqara-nav.collapsed .an-lb{display:none;}',
-      'html.aqara-light #aqara-nav button{color:#333;}',
+      // 字色只由 data-light 决定（按真实底色亮度算），不再依赖 isLight() 的内部标记，
+      // 避免「深色应用被误判成浅色 → 灰底上写深字」这类冲突。
+      '#aqara-nav[data-light="1"] button{color:#2b2b2e;}',
+      '#aqara-nav[data-light="0"] button{color:#cfcfcf;}',
     ].join('\n');
     document.head.appendChild(st);
+  };
+
+  // 找侧栏容器：dsh 升级后类名已变成 CSS Modules 哈希（如 _collapsedContent_4qrvp_214），
+  // 不能再靠 [class*="sidebarCol"] 这种子串匹配（会查不到 → 定位/底色全失效 → 文字叠字）。
+  // 改为「文本锚点 → 结构兜底」，与 dsh 内部类名解耦。
+  // 按实际底色亮度选字色：不依赖 dsh 的 isLight()（升级后其标记可能失效，
+  // 一旦误判成深色就在浅底上写 #cfcfcf 灰字，对比度不够、看着像禁用）。
+  const isLightColor = (color) => {
+    try {
+      const m = String(color || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+      if (!m) return null;
+      const [r, g, b] = [+m[1], +m[2], +m[3]].map((v) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+      });
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.5;
+    } catch (_) { return null; }
+  };
+
+  let navColCache = null;
+  const findSidebarEl = () => {
+    // 缓存：dsh 会被 React 重渲染替换节点，所以每次都校验「还在文档里且宽度有效」
+    if (navColCache) {
+      try {
+        if (document.contains(navColCache) && navColCache.getBoundingClientRect().width > 0) return navColCache;
+      } catch (_) {}
+      navColCache = null;
+    }
+    const legacy = document.querySelector('[class*="sidebarCol"]');
+    if (legacy) { navColCache = legacy; return legacy; }
+    // 文本锚点：左下角那颗「设置」→ 上溯到宽度合适的侧栏容器
+    const setBtns = [...document.querySelectorAll('button,[role="button"],a,li,div')]
+      .filter((b) => {
+        const t = (b.textContent || '').trim();
+        return t === '设置' && b.getBoundingClientRect().left < 420 && b.getBoundingClientRect().width < 360;
+      })
+      .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
+    for (const btn of setBtns) {
+      const br = btn.getBoundingClientRect();
+      let p = btn.parentElement, best = null, bestW = -1;
+      while (p && p !== document.body) {
+        const r = p.getBoundingClientRect();
+        // 贴左边、够高、宽度落在侧栏范围（40–420 覆盖「展开 248」与「折叠 56」）
+        if (r.left <= 6 && r.height >= 200 && r.width >= 40 && r.width <= 420 && r.width > bestW) {
+          best = p; bestW = r.width;
+        }
+        p = p.parentElement;
+      }
+      if (best) { navColCache = best; return best; }
+      if (br.width > 0) break;
+    }
+    // 结构兜底：贴左、宽度像侧栏、高度接近视口的列
+    const cols = [...document.querySelectorAll('body div')].filter((d) => {
+      const r = d.getBoundingClientRect();
+      // 宽度下限放到 40：侧栏折叠时只有 ~56px，旧判据(>=180)会把侧栏整个漏掉
+      return r.left <= 2 && r.width >= 40 && r.width <= 400 && r.height >= window.innerHeight * 0.72;
+    });
+    const hit = cols.sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0] || null;
+    navColCache = hit;
+    return hit;
+  };
+
+  // 「设置」那一栏的顶部（导航贴它上方）；找不到就按侧栏底部反推
+  const findFooterTop = (col) => {
+    const setBtns = [...col.querySelectorAll('button,[role="button"],a,li,div')]
+      .filter((b) => (b.textContent || '').trim() === '设置' && b.getBoundingClientRect().height > 0)
+      .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
+    const b = setBtns[0];
+    if (b) {
+      const br = b.getBoundingClientRect();
+      // 只接受「紧贴设置按钮、且在它上方/同一行」的外层容器（footer 那种小块）。
+      // 不能一路走到侧栏本体（height 900），否则折叠态会把导航顶到页面最上方。
+      let p = b.parentElement, bestTop = null;
+      for (let k = 0; k < 3 && p && p !== col; k++) {
+        const r = p.getBoundingClientRect();
+        if (r.height > 0 && r.height < 320 && Math.abs(r.top - br.top) <= 40) bestTop = r.top;
+        p = p.parentElement;
+      }
+      return bestTop != null ? bestTop : br.top;
+    }
+    const cr = col.getBoundingClientRect();
+    return cr.bottom - 110;
   };
 
   const ensureNav = () => {
@@ -98,20 +192,93 @@
       });
       document.body.appendChild(box);
     }
-    // 对齐到 dsh 侧栏：宽度随折叠/展开变化，位置放在「设置」上方空位（两行）
-    const col = document.querySelector('[class*="sidebarCol"]');
-    if (!col) return;
+
+    // ① 先无条件保证「实心底 + 圆角 + 内边距 + 阴影」：
+    //    即使后面定位失败，也绝不能透出下层列表文字（这是叠字的红线）。
+    const dark = !document.documentElement.classList.contains('aqara-light');
+    box.style.position = 'fixed';
+    box.style.zIndex = '2147482000';
+    box.style.paddingBlock = '6px';
+    box.style.borderRadius = '10px';
+    box.style.boxShadow = '0 2px 10px rgba(0,0,0,.18)';
+
+    const col = findSidebarEl();
+    if (!col) {
+      // ② 找不到侧栏：贴左下角兜底，仍是实心块
+      const fbBg = dark ? '#151517' : '#ffffff';
+      box.style.background = fbBg;
+      box.dataset.light = (isLightColor(fbBg) ?? !dark) ? '1' : '0';
+      box.style.left = '8px';
+      box.style.width = Math.min(240, Math.max(160, Math.round(window.innerWidth * 0.16))) + 'px';
+      box.style.top = Math.max(80, window.innerHeight - 150) + 'px';
+      return;
+    }
+
     const cr = col.getBoundingClientRect();
-    const collapsed = !!document.querySelector('[class*="MbFrua_collapsed"]');
-    const sa = document.querySelector('[class*="MbFrua_settingsArea"]');
-    const sr = sa ? sa.getBoundingClientRect() : null;
-    const w = collapsed ? 40 : Math.max(120, cr.width - 16);
-    const left = collapsed ? 8 : (cr.left + 8);
-    const top = sr ? (sr.top - 92) : (window.innerHeight - 142);
+    const collapsed = cr.width < 90;
+    const w = collapsed ? 40 : Math.max(120, Math.round(cr.width) - 16);
+    const left = Math.round(cr.left + 8);
+
+    // 底色取侧栏自身背景；透明则回退到主题色
+    let bg = '';
+    try {
+      const cs = getComputedStyle(col);
+      if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') bg = cs.backgroundColor;
+    } catch (_) {}
+    const finalBg = bg || (dark ? '#151517' : '#ffffff');
+    box.style.background = finalBg;
+    // 字色跟着底色亮度走（浅底深字 / 深底浅字），避免灰字糊在浅底上
+    const lightBg = isLightColor(finalBg);
+    box.dataset.light = (lightBg === null ? !dark : lightBg) ? '1' : '0';
+
     box.classList.toggle('collapsed', collapsed);
-    box.style.left = left + 'px';
-    box.style.top = Math.max(cr.top + 60, top) + 'px';
     box.style.width = w + 'px';
+    box.style.left = left + 'px';
+
+    // ③ 量高度 → 顶边 = 设置栏顶部 - 导航高 - 间距（行数/窗口高度变化都能自适应）
+    const navH = Math.ceil(box.getBoundingClientRect().height) || 92;
+    const gap = 8;
+    const footerTop = findFooterTop(col);
+    const minTop = Math.round(cr.top) + 64;
+    box.style.top = Math.max(minTop, Math.round(footerTop - gap - navH)) + 'px';
+
+    // ④ 给列表滚动容器补底部留白：最后一项刚好停在导航上方
+    padSidebarForNav(col, box, navH, gap);
+  };
+
+  // 本导航是 fixed 浮层（不占布局），工作区列表照旧占满侧栏并向下滚动。
+  // 列表一长就会滚到浮层下方。做法：找到侧栏内真正可滚动的容器，补 padding-bottom = 导航高 + 间距。
+  // 不改 React 管理的结构，只维护一层内联留白（并在每次重算时校验实际样式，防止被重渲染抹掉）。
+  const padSidebarForNav = (col, box, navH, gap) => {
+    try {
+      const pad = (navH || 92) + (gap || 8);
+      let scroller = null;
+      let best = -1;
+      const walk = (el, depth) => {
+        if (depth > 8) return;
+        for (const c of el.children) {
+          const cs = getComputedStyle(c);
+          if (/(auto|scroll)/.test(cs.overflowY) && c.clientHeight > 60) {
+            if (c.clientHeight > best) { best = c.clientHeight; scroller = c; }
+            continue;
+          }
+          if (c.childElementCount) walk(c, depth + 1);
+        }
+      };
+      walk(col, 0);
+      if (!scroller) {
+        // 没有独立滚动容器：侧栏自身若可滚动就用它
+        const cs = getComputedStyle(col);
+        if (/(auto|scroll)/.test(cs.overflowY)) scroller = col;
+      }
+      if (!scroller) return;
+      const applied = scroller.dataset.aqaraNavPad === String(pad)
+        && /^\d+px$/.test(scroller.style.paddingBottom || '');
+      if (!applied) {
+        scroller.style.paddingBottom = pad + 'px';
+        scroller.dataset.aqaraNavPad = String(pad);
+      }
+    } catch (_) {}
   };
 
   // 文案：欢迎语 + 预览徽标（仅改文本内容，不增删节点）
@@ -329,7 +496,11 @@
       return;
     }
     const hasCard = !!el;
+    const grew = total > (cardState.total || 0);
+    const switched = total === (cardState.total || 0) && struct !== cardState.struct;
     if (sig === cardState.sig && !hasCard) return;   // 没有新变化就不出现
+    // 历史里已有的场景不该凭空弹卡片：只有本次「新增」或「换了一个场景」才允许创建
+    if (!hasCard && !(grew || switched)) { cardState.sig = sig; return; }
     ensureSceneCardStyle();
     let node = el;
     if (!node) {
@@ -378,8 +549,6 @@
       });
     }
     if (node.dataset.sig !== sig) { node.innerHTML = sceneCardHtml(sc); node.dataset.sig = sig; }
-    const grew = total > (cardState.total || 0);
-    const switched = total === (cardState.total || 0) && struct !== cardState.struct;
     if (grew || switched) {
       // 本次生成了新的标准场景 → 锚定在「最后一条实质回复」之后，
       // 不能锚在尾部的『用时/首 token/tok·s』状态行上——那行会被 React 反复替换，
@@ -1254,10 +1423,81 @@
   }
   setInterval(injectSettingsEntry, 1500);
 
-  const apply = () => {
-    try { setTitle(); ensureStyle(); applyThemeClass(); ensureNav(); ensureChips(); ensureAttach(); ensureConnector(); localizePerm(); ensureExt(); swapTexts(); } catch (_) {}
+  // ---------- 隐藏「自动记忆」内部提示 ----------
+  // 记忆提炼是把提示词模拟成用户消息发进对话的，用户不该看到它和它的 JSON 回复。
+  // 识别：以「（自动记忆）/（记忆提炼）」开头的用户气泡 → 从它起隐藏，
+  //       直到下一条真实用户气泡（data-align=end）为止（不含那条）。
+  // 注意：display:none 不影响 textContent，主进程仍能正常提取 JSON 结果。
+  const MEM_PREFIX = ['（自动记忆）', '（记忆提炼）'];
+  let memObserver = null;
+  const hideMemoryPrompts = () => {
+    const flow = document.querySelector('[data-chat-flow]');
+    if (!flow) return;
+    const kids = Array.from(flow.children);
+    let hideUntilNextUser = false;
+    for (const node of kids) {
+      if (!node || node.nodeType !== 1) continue;
+      const txt = (node.textContent || '').replace(/^\s+/, '');
+      const isUser = node.getAttribute('data-align') === 'end';
+      const isMemPrompt = isUser && MEM_PREFIX.some((m) => txt.indexOf(m) === 0);
+      if (isMemPrompt) {
+        hideUntilNextUser = true;
+      } else if (hideUntilNextUser && isUser) {
+        // 遇到下一条真实用户消息 → 停止隐藏
+        hideUntilNextUser = false;
+      }
+      const shouldHide = hideUntilNextUser || isMemPrompt;
+      if (shouldHide) {
+        if (node.getAttribute('data-aqara-mem') !== '1') node.setAttribute('data-aqara-mem', '1');
+      } else if (node.getAttribute('data-aqara-mem') === '1') {
+        node.removeAttribute('data-aqara-mem');
+      }
+    }
+  };
+  const startMemObserver = () => {
+    if (memObserver) return;
+    try {
+      memObserver = new MutationObserver(() => { try { hideMemoryPrompts(); } catch (_) {} });
+      memObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+    } catch (_) {}
   };
 
+  const apply = () => {
+    try { setTitle(); ensureStyle(); applyThemeClass(); ensureNav(); ensureChips(); ensureAttach(); ensureConnector(); localizePerm(); ensureExt(); swapTexts(); hideMemoryPrompts(); } catch (_) {}
+  };
+
+  // 左栏点击 → 上报被点中的条目文本（主进程按项目名精确匹配后切换右栏项目）。
+  // 取「最多上溯 4 层」的第一段短文本：点工作区名 → 项目名；点会话行 → 会话标题（主进程会忽略）。
+  document.addEventListener('click', (e) => {
+    try {
+      if (!window.aqaraWs || typeof window.aqaraWs.click !== 'function') return;
+      // 只认「左侧工作区栏内」的点击：避免聊天区里恰好出现同名文本时误切项目
+      const side = findSidebarEl();
+      if (!side || !side.contains(e.target)) return;
+      let el = e.target, text = '';
+      for (let i = 0; i < 4 && el && el !== document.body; i++) {
+        const t = (el.textContent || '').trim();
+        const first = t.split('\n')[0].trim();
+        if (first && first.length <= 24) { text = first; break; }
+        el = el.parentElement;
+      }
+      if (text) window.aqaraWs.click(text);
+    } catch (_) {}
+  }, true);
+
   apply();
+  startMemObserver();
   setInterval(apply, 1200);
+  // 窗口尺寸变化 / 侧栏折叠切换 → 立刻重算导航位置（不等 1.2s 轮询）
+  try {
+    window.addEventListener('resize', () => { try { ensureNav(); } catch (_) {} });
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => { try { ensureNav(); } catch (_) {} });
+      document.addEventListener('DOMContentLoaded', () => {
+        const c = findSidebarEl();
+        if (c) { try { ro.observe(c); } catch (_) {} }
+      });
+      setTimeout(() => { const c = findSidebarEl(); if (c) { try { ro.observe(c); } catch (_) {} } }, 1500);
+    }
+  } catch (_) {}
 })();
